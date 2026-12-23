@@ -210,6 +210,11 @@ describe('orders', () => {
     const { order, waits } = await look(status(202), status(202), Response.json({ key, name: '' }));
     expect([order.state, waits]).toEqual(['ready', 2]);
   });
+  test('a dropped connection or a failing shop is tried again, three times', async () => {
+    const { order, asked } = await look(new TypeError('offline'), status(503), Response.json({ key, name: '' }));
+    expect([order.state, asked.length]).toEqual(['ready', 3]);
+    expect((await look(new TypeError('offline'))).asked.length).toBe(4);
+  });
   test('and for two minutes at most', async () => {
     const { order, asked } = await look(status(202));
     expect([order.state, asked.length]).toEqual(['waiting', 40]);

@@ -13,9 +13,16 @@ export async function readOrder(
 ): Promise<Order> {
   const url = `${shop}/license?checkout=${encodeURIComponent(checkout)}`;
   const end = Date.now() + 120_000;
+  // The buyer has just paid, so a dropped connection or a failing shop gets three more tries.
+  let retries = 3;
   try {
     while (Date.now() < end) {
-      const answer = await ask(url, { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
+      const answer = await ask(url, { cache: 'no-store', signal: AbortSignal.timeout(15_000) }).catch(() => undefined);
+      if (!answer || answer.status >= 500) {
+        if (retries-- === 0) return { state: 'problem' };
+        await wait(3000);
+        continue;
+      }
       if (answer.status === 404) return { state: 'missing' };
       if (answer.status === 410) return { state: 'refunded' };
       if (answer.status === 200) {
