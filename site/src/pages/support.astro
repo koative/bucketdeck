@@ -1,0 +1,45 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { breadcrumbs } from '../data/structured';
+import { docs, repo } from '../data/links';
+import { supportEmail } from '../data/pro';
+---
+
+<Layout title="Bucketdeck Support" description="How to reach the people who make Bucketdeck, and what to check when a connection to your S3 storage fails." data={[breadcrumbs([{ name: 'Support', path: '/support/' }])]}>
+  <Header plain />
+  <main id="main" class="on-paper">
+    <div class="page-head on-blue">
+      <h1>Support</h1>
+      <p class="lede">Questions, bugs and ideas go straight to the people who make Bucketdeck.</p>
+    </div>
+    <div class="doc">
+      <h2>Reach us</h2>
+      <p>
+        {supportEmail
+          ? <>Write to <a href={`mailto:${supportEmail}`}>{supportEmail}</a>, or open an issue on <a href={`${repo}/issues`}>GitHub</a>.</>
+          : <>Open an issue on <a href={`${repo}/issues`}>GitHub</a>. Issues are public, so leave out anything personal.</>}{' '}
+        Tell us your version, which storage service you use and what you were doing. Never send your secret key.
+      </p>
+
+      <h2>A connection doesn’t work</h2>
+      <ul>
+        <li>Paste the access key and the secret key again. It’s easy to miss the last character.</li>
+        <li>Check the region. It has to be the one your bucket was created in.</li>
+        <li>If your key may open one bucket only, enter that bucket’s name in the connection. Such a key can’t list the others.</li>
+        <li>See <a href={`${docs}/compatibility.md`}>what was tested with each service</a>.</li>
+      </ul>
+
+      <h2>Looking around without an account</h2>
+      <p>Choose Explore Sample Files on the first screen. The samples stay on your device, and you can change or delete them.</p>
+
+      <h2>Pro on iPhone and iPad</h2>
+      <p>
+        Pro is bought in the App Store. If it’s missing on a new device, open Settings, choose Bucketdeck Pro and tap Restore
+        Purchase. Apple handles refunds at <a href="https://reportaproblem.apple.com/">reportaproblem.apple.com</a>.
+      </p>
+    </div>
+  </main>
+  <Footer plain />
+</Layout>

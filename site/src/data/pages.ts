@@ -28,6 +28,7 @@ export const pages: Page[] = [
   ...tools.map(({ path, name, text }): Page => ({ path, name, text, card: cards[path][0], art: cards[path][1] })),
   ...providers.map(({ slug, name, description }): Page => ({ path: `/${slug}/`, name: `Bucketdeck for ${name}`, text: description, card: `${name}, on your Mac.`, art: 'pile' })),
   { path: '/changelog/', name: 'Changelog', card: 'What’s new in Bucketdeck.', art: 'icon', text: 'What changed in each version.' },
+  { path: '/support/', name: 'Support', card: 'Stuck? Start here.', art: 'icon', text: 'How to reach us, and what to check when a connection fails.' },
   { path: '/privacy/', name: 'Privacy', card: 'Your keys and files stay yours.', art: 'icon', text: 'What the app and this site do, and don’t, with your data.' },
   { path: '/terms/', name: 'Pro terms', card: 'One payment. Plain terms.', art: 'icon', text: 'What a Pro license includes, and refunds.' },
 ];

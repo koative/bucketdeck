@@ -9,7 +9,7 @@ import { checkoutURL, supportEmail } from '../data/pro';
 ---
 
 <Layout title="Privacy: Bucketdeck" description="The Bucketdeck app has no account, no telemetry and no server of its own. What the app, this website and a purchase do with data." data={[breadcrumbs([{ name: 'Privacy', path: '/privacy/' }])]}>
-  <Header />
+  <Header plain />
   <main id="main" class="on-paper">
     <div class="page-head on-blue">
       <h1>Privacy</h1>
@@ -38,7 +38,8 @@ import { checkoutURL, supportEmail } from '../data/pro';
       <p>
         {appStoreURL ? 'The app for iPhone and iPad follows' : 'The app for iPhone and iPad isn’t out yet. It follows'} the
         same rules. Its keys can be read only while the device is unlocked, and they never move to another device, not even in
-        a backup. Purchases go through the App Store.
+        a backup. Removing a connection deletes its keys. Pro and its trial go through the App Store, which tells the app what
+        you bought and tells us nothing about you. We collect no data from the app, so there is nothing for us to keep or delete.
       </p>
 
       <h2>This website</h2>
@@ -63,5 +64,5 @@ import { checkoutURL, supportEmail } from '../data/pro';
       </p>
     </div>
   </main>
-  <Footer />
+  <Footer plain />
 </Layout>

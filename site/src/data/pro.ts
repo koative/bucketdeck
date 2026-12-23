@@ -8,4 +8,4 @@ export const trialDays = 14;
  */
 export const checkoutURL: string | null = null;
 /** Where buyers write about an order. Null shows the public issue tracker instead. */
-export const supportEmail: string | null = null;
+export const supportEmail: string | null = 'bucketdeck@koative.com';

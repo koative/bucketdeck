@@ -2,6 +2,11 @@
 import { docs, repo } from '../data/links';
 import { providers } from '../data/providers';
 import { tools } from '../data/tools';
+/** See Header. */
+interface Props {
+  plain?: boolean;
+}
+const { plain = false } = Astro.props;
 ---
 
 <footer class="footer">
@@ -9,25 +14,30 @@ import { tools } from '../data/tools';
     <p class="footer-about">
       Made by <a href="https://koative.com/">koative</a>. The free app’s source code is released under the GNU GPL v3.
     </p>
-    <nav aria-label="Bucketdeck">
-      <h2>Bucketdeck</h2>
-      <a href="/pro/">Bucketdeck Pro</a>
-      <a href="/changelog/">Changelog</a>
-      <a href="/privacy/">Privacy</a>
-      <a href="/terms/">Pro terms</a>
-      <a href={repo}>GitHub</a>
-      <a href={`${docs}/security.md`}>Security</a>
-      <a href="https://openmacapps.com/">More open-source Mac apps</a>
-    </nav>
-    <nav aria-label="Free S3 tools">
-      <h2>Free S3 tools</h2>
-      {tools.map(({ path, name }) => <a href={path}>{name}</a>)}
-    </nav>
-    <nav aria-label="Storage services">
-      <h2>Works with</h2>
-      {providers.map(({ slug, name }) => <a href={`/${slug}/`}>{name}</a>)}
-      <a href={`${docs}/compatibility.md`}>Compatibility</a>
-    </nav>
+    {!plain && (
+      <>
+        <nav aria-label="Bucketdeck">
+          <h2>Bucketdeck</h2>
+          <a href="/pro/">Bucketdeck Pro</a>
+          <a href="/changelog/">Changelog</a>
+          <a href="/support/">Support</a>
+          <a href="/privacy/">Privacy</a>
+          <a href="/terms/">Pro terms</a>
+          <a href={repo}>GitHub</a>
+          <a href={`${docs}/security.md`}>Security</a>
+          <a href="https://openmacapps.com/">More open-source Mac apps</a>
+        </nav>
+        <nav aria-label="Free S3 tools">
+          <h2>Free S3 tools</h2>
+          {tools.map(({ path, name }) => <a href={path}>{name}</a>)}
+        </nav>
+        <nav aria-label="Storage services">
+          <h2>Works with</h2>
+          {providers.map(({ slug, name }) => <a href={`/${slug}/`}>{name}</a>)}
+          <a href={`${docs}/compatibility.md`}>Compatibility</a>
+        </nav>
+      </>
+    )}
     <p class="legal">
       Amazon S3 is a trademark of Amazon.com, Inc. Mac, macOS, iPhone and iPad are trademarks of Apple Inc. Other names
       belong to their owners. Bucketdeck is not affiliated with any of them.
