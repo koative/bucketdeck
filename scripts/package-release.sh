@@ -8,7 +8,8 @@ if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 fi
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-project_version=$(/usr/bin/sed -n 's/^[[:space:]]*MARKETING_VERSION:[[:space:]]*//p' "$root/project.yml")
+# The Mac app comes first in project.yml; the iPhone app has a version of its own.
+project_version=$(/usr/bin/awk '$1 == "MARKETING_VERSION:" { print $2; exit }' "$root/project.yml")
 project_version=${project_version//\"/}
 if [[ $project_version != "$version" ]]; then
   echo "project.yml has MARKETING_VERSION ${project_version:-<missing>}; set it to $version and regenerate the project first." >&2
