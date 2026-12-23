@@ -247,9 +247,10 @@ export function layouts(files: Stored[], photos: Set<number>, w: number, h: numb
 
   // From one provider's bucket into another's.
   const travel = (to: 0 | 1): Scene => {
-    const width = phone ? w * 0.4 : Math.min(w * 0.3, h * 0.62);
+    // The buckets start below the words, which take the top 290 points with their fade.
+    const width = phone ? w * 0.4 : Math.min(w * 0.3, h * 0.62, Math.max(80, (h - 370) / 1.155));
     const thick = width * 0.045;
-    const bottom = h - (phone ? 92 : 118);
+    const bottom = h - (phone ? 92 : 80 + thick * 3);
     const walls = [0.27, 0.73].map((x): Walls => ({ x: w * x, width: width - thick * 2, top: bottom - width * (phone ? 1.55 : 1.02), bottom, band: thick }));
     const size = Math.sqrt((walls[0].width ** 2 * (phone ? 1.12 : 0.74)) / order.length);
     const scene: Scene = {
