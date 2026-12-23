@@ -205,6 +205,24 @@ public enum BucketVersioning: Sendable, Equatable {
   case enabled, suspended, disabled
 }
 
+/// A multipart upload that was started but never finished. Its parts are stored (and billed) but no listing of
+/// objects shows them.
+public struct PendingUpload: Hashable, Identifiable, Sendable {
+  public let key: String
+  public let uploadID: String
+  public let started: Date?
+  public let storageClass: String?
+
+  public init(key: String, uploadID: String, started: Date?, storageClass: String? = nil) {
+    self.key = key
+    self.uploadID = uploadID
+    self.started = started
+    self.storageClass = storageClass
+  }
+
+  public var id: String { uploadID }
+}
+
 /// The S3 operations needed by the browser. Writes are only issued for profiles that allow changes;
 /// enforcing that is the caller's job.
 public protocol S3Repository: Sendable {
@@ -332,5 +350,26 @@ public protocol S3Repository: Sendable {
   func putObjectTags(
     profile: ConnectionProfile, credentials: S3Credentials, bucket: String, key: String,
     tags: [String: String]
+  ) async throws
+
+  /// Creates a private bucket in the profile's region.
+  func createBucket(profile: ConnectionProfile, credentials: S3Credentials, bucket: String) async throws
+
+  /// Turns versioning on. There is no way to turn it off, only to suspend it, so that isn't offered.
+  func enableVersioning(profile: ConnectionProfile, credentials: S3Credentials, bucket: String) async throws
+
+  /// Every unfinished multipart upload whose key starts with `prefix`.
+  func listPendingUploads(
+    profile: ConnectionProfile, credentials: S3Credentials, bucket: String, prefix: String
+  ) async throws -> [PendingUpload]
+
+  /// Bytes already stored for an unfinished upload.
+  func pendingUploadSize(
+    profile: ConnectionProfile, credentials: S3Credentials, bucket: String, upload: PendingUpload
+  ) async throws -> Int64
+
+  /// Discards an unfinished upload and its stored parts. Finished objects are never touched.
+  func abortPendingUpload(
+    profile: ConnectionProfile, credentials: S3Credentials, bucket: String, upload: PendingUpload
   ) async throws
 }

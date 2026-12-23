@@ -43,8 +43,13 @@ struct ShareLinkView: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      header
-        .padding([.horizontal, .top], 20)
+      CoverHeader(
+        hue: BucketHue(model.browser.location?.bucket ?? ""), title: name,
+        subtitle: [object.size.formatted(.byteCount(style: .file)), version].compactMap { $0 }
+          .joined(separator: " · ")
+      ) {
+        CoverArtwork(object: object, versionID: versionID)
+      }
       if let source = model.downloadSource() {
         form(source)
       } else {
@@ -70,31 +75,10 @@ struct ShareLinkView: View {
     }
   }
 
-  private var header: some View {
-    HStack(spacing: 12) {
-      let type = UTType(filenameExtension: (object.key as NSString).pathExtension) ?? .data
-      Image(nsImage: NSWorkspace.shared.icon(for: type))
-        .resizable()
-        .frame(width: 40, height: 40)
-      VStack(alignment: .leading, spacing: 3) {
-        Text(name)
-          .font(.headline)
-          .lineLimit(1)
-          .truncationMode(.middle)
-          .help(object.key)
-        HStack(spacing: 6) {
-          Text(object.size.formatted(.byteCount(style: .file)))
-            .foregroundStyle(.secondary)
-          if versionID != nil {
-            InspectorBadge(
-              object.lastModified.map { "Version from \($0.formatted(date: .abbreviated, time: .shortened))" }
-                ?? "Earlier version")
-          }
-        }
-      }
-      Spacer(minLength: 0)
-    }
-    .accessibilityElement(children: .combine)
+  private var version: String? {
+    guard versionID != nil else { return nil }
+    return object.lastModified.map { "Version from \($0.formatted(date: .abbreviated, time: .shortened))" }
+      ?? "Earlier version"
   }
 
   private func form(_ source: AppModel.DownloadSource) -> some View {
@@ -147,7 +131,10 @@ struct ShareLinkView: View {
         }
       } footer: {
         VStack(alignment: .leading, spacing: 6) {
-          Label("Anyone with the link can download this file until it expires.", systemImage: "info.circle")
+          Label(
+            source.profile.isDemo
+              ? "This is a sample file, so its link looks real but doesn’t open."
+              : "Anyone with the link can download this file until it expires.", systemImage: "info.circle")
           if let warning = lifetime?.warning {
             Label {
               Text(warning)

@@ -3,8 +3,8 @@
     {
       "value": {
         "linear-gradient": [
-          "extended-srgb:0.22745,0.62745,1.00000,1.00000",
-          "extended-srgb:0.00000,0.40784,0.89804,1.00000"
+          "display-p3:1.00000,1.00000,1.00000,1.00000",
+          "display-p3:0.86000,0.91000,0.99000,1.00000"
         ]
       }
     },
@@ -12,46 +12,35 @@
       "appearance": "dark",
       "value": {
         "linear-gradient": [
-          "extended-srgb:0.17255,0.17255,0.18039,1.00000",
-          "extended-srgb:0.07059,0.07059,0.07451,1.00000"
+          "display-p3:0.12000,0.13000,0.22000,1.00000",
+          "display-p3:0.05000,0.05000,0.11000,1.00000"
         ]
       }
     }
   ],
   "groups": [
     {
-      "name": "Bucketdeck mark",
+      "name": "Bucket",
+      "blur-material": 0.5,
       "layers": [
         {
-          "name": "Outer band",
-          "image-name": "outer-band.svg",
+          "name": "bucket",
+          "image-name": "bucket.svg",
           "glass": true,
-          "opacity": 0.6,
+          "opacity": 0.76,
           "fill-specializations": [
             {
-              "value": "automatic"
-            },
-            {
-              "appearance": "dark",
               "value": {
-                "solid": "extended-srgb:0.25098,0.61176,1.00000,1.00000"
+                "linear-gradient": [
+                  "display-p3:0.20000,0.62000,1.00000,1.00000",
+                  "display-p3:0.00000,0.34000,0.96000,1.00000"
+                ]
               }
-            }
-          ]
-        },
-        {
-          "name": "Inner band",
-          "image-name": "inner-band.svg",
-          "glass": true,
-          "opacity": 1.0,
-          "fill-specializations": [
-            {
-              "value": "automatic"
             },
             {
-              "appearance": "dark",
+              "appearance": "tinted",
               "value": {
-                "solid": "extended-srgb:0.25098,0.61176,1.00000,1.00000"
+                "solid": "extended-gray:1.00000,1.00000"
               }
             }
           ]
@@ -65,13 +54,102 @@
       "specular": true,
       "translucency": {
         "enabled": true,
-        "value": 0.3
+        "value": 0.6
+      }
+    },
+    {
+      "name": "Cards",
+      "layers": [
+        {
+          "name": "photo",
+          "image-name": "photo.svg",
+          "glass": false,
+          "opacity": 1.0,
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "display-p3:1.00000,1.00000,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:1.00000,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "name": "card-front",
+          "image-name": "card-front.svg",
+          "glass": true,
+          "opacity": 1.0,
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "display-p3:0.49000,0.27000,0.96000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:0.55000,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "name": "card-right",
+          "image-name": "card-right.svg",
+          "glass": true,
+          "opacity": 1.0,
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "display-p3:1.00000,0.70000,0.10000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:0.82000,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "name": "card-left",
+          "image-name": "card-left.svg",
+          "glass": true,
+          "opacity": 1.0,
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "display-p3:1.00000,0.36000,0.33000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:0.70000,1.00000"
+              }
+            }
+          ]
+        }
+      ],
+      "lighting": "individual",
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.2
       }
     }
   ],
   "supported-platforms": {
-    "squares": [
-      "macOS"
-    ]
+    "squares": "shared"
   }
 }

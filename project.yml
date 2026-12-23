@@ -3,6 +3,7 @@ options:
   xcodeVersion: "27.0"
   deploymentTarget:
     macOS: "26.0"
+    iOS: "26.1"
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -14,7 +15,12 @@ targets:
   Bucketdeck:
     type: application
     platform: macOS
-    sources: [App]
+    sources:
+      - App
+      # The sample photos and videos of the built-in demo, copied into the app as the folder "studio".
+      - path: docs/demo-assets/studio
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: BucketdeckPackage
         product: BucketdeckCore
@@ -56,3 +62,73 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.openbucket.app-tests
+  # iPhone and iPad. Shares everything below the views with the Mac app; its own views are in Mobile.
+  BucketdeckMobile:
+    type: application
+    platform: iOS
+    sources:
+      - Mobile
+      - App/AppIcon.icon
+      - App/AppModel.swift
+      - path: App/Design
+        # iPhone cards also keep what a bucket costs; see BucketMeasure.
+        excludes: [BucketFacts.swift]
+      - App/Demo
+      - App/Services
+      - App/Storage/KeychainCredentialStore.swift
+      - App/Storage/ProfileStore.swift
+      - App/Shell/ProviderStyle.swift
+      - App/Browser/BatchDownloader.swift
+      - App/Browser/BrowserRow.swift
+      - App/Browser/PreviewFileName.swift
+      - App/Browser/StorageClassName.swift
+      - App/Insight/CustomPrice.swift
+      - App/Insight/InsightTarget.swift
+      - App/Insight/Treemap.swift
+      - App/Intents/FavoriteEntity.swift
+      - path: docs/demo-assets/studio
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: BucketdeckPackage
+        product: BucketdeckCore
+      - package: BucketdeckPackage
+        product: BucketdeckS3
+    info:
+      path: Mobile/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDisplayName: Bucketdeck
+        CFBundleURLTypes:
+          - CFBundleURLName: com.bucketdeck.s3-location
+            CFBundleTypeRole: Viewer
+            CFBundleURLSchemes: [s3]
+        # Puts Bucketdeck in every app's share sheet; it asks which folder to upload to.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: File
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.data]
+        LSSupportsOpeningDocumentsInPlace: true
+        ITSAppUsesNonExemptEncryption: false
+        NSFaceIDUsageDescription: Bucketdeck uses Face ID to keep your buckets private.
+        # Servers on your own network, such as MinIO on a NAS.
+        NSLocalNetworkUsageDescription: Bucketdeck connects to storage servers on your own network when you add one.
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+        NSPhotoLibraryAddUsageDescription: Bucketdeck saves photos and videos you choose to your library.
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bucketdeck.app
+        PRODUCT_NAME: Bucketdeck
+        PRODUCT_MODULE_NAME: BucketdeckMobile
+        MARKETING_VERSION: 1.0.0
+        CURRENT_PROJECT_VERSION: 1
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # The Simulator's Keychain needs a signed app; ad-hoc is enough there.
+        CODE_SIGNING_ALLOWED: YES
+        "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"

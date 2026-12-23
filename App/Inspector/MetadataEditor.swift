@@ -44,8 +44,12 @@ struct MetadataEditor: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      header
-        .padding([.horizontal, .top], 20)
+      CoverHeader(
+        hue: BucketHue(browser.model.browser.location?.bucket ?? ""), title: name,
+        subtitle: "Saving rewrites the file in place, so its modified date changes."
+      ) {
+        CoverArtwork(object: target.object)
+      }
       Form {
         Section("Content headers") {
           TextField("Content-Type", text: $contentType, prompt: Text("e.g. image/png"))
@@ -68,7 +72,7 @@ struct MetadataEditor: View {
 
         Section {
           if target.tags == nil {
-            Text("Tags can't be read with this connection, so they're left as they are.")
+            Text("Tags can’t be read with this connection, so they’re left as they are.")
               .foregroundStyle(.secondary)
           } else {
             pairRows($tags, problem: tagProblem)
@@ -101,27 +105,6 @@ struct MetadataEditor: View {
     }
     .frame(minWidth: 520, idealWidth: 560, minHeight: 560)
     .interactiveDismissDisabled(isSaving)
-  }
-
-  private var header: some View {
-    HStack(spacing: 12) {
-      let type = UTType(filenameExtension: (target.object.key as NSString).pathExtension) ?? .data
-      Image(nsImage: NSWorkspace.shared.icon(for: type))
-        .resizable()
-        .frame(width: 40, height: 40)
-      VStack(alignment: .leading, spacing: 3) {
-        Text(name)
-          .font(.headline)
-          .lineLimit(1)
-          .truncationMode(.middle)
-          .help(target.object.key)
-        Text("Saving rewrites the file in place, so its modified date changes.")
-          .font(.callout)
-          .foregroundStyle(.secondary)
-      }
-      Spacer(minLength: 0)
-    }
-    .accessibilityElement(children: .combine)
   }
 
   @ViewBuilder private var status: some View {

@@ -76,10 +76,10 @@ struct BrowserNameCell: View {
   let row: BrowserRow
 
   var body: some View {
-    HStack(spacing: 6) {
-      BrowserArtwork(row: row, symbolSize: 14, showsVideoBadge: false)
-        .frame(width: 18, height: 18)
-        .clipShape(.rect(cornerRadius: 4, style: .continuous))
+    HStack(spacing: 10) {
+      BrowserArtwork(row: row, symbolSize: 17, showsVideoBadge: false)
+        .frame(width: 26, height: 26)
+        .clipShape(.rect(cornerRadius: 6, style: .continuous))
         .opacity(row.isDeleted ? 0.5 : 1)
       Text(row.name)
         .foregroundStyle(row.isDeleted ? .secondary : .primary)
@@ -91,6 +91,7 @@ struct BrowserNameCell: View {
           .accessibilityLabel("Deleted")
       }
     }
+    .padding(.vertical, 3)
     .frame(maxWidth: .infinity, alignment: .leading)
     .help(row.fullKey)
     .accessibilityElement(children: .combine)

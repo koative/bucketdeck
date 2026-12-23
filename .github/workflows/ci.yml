@@ -17,7 +17,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Swift format
-        run: swift format lint --strict --recursive App AppTests Packages/Bucketdeck/Sources Packages/Bucketdeck/Tests
+        run: swift format lint --strict --recursive App AppTests Mobile Packages/Bucketdeck/Sources Packages/Bucketdeck/Tests
       - name: Project matches project.yml
         run: |
           brew install xcodegen
@@ -34,4 +34,13 @@ jobs:
           -derivedDataPath DerivedData
           -disableAutomaticPackageResolution
           CODE_SIGNING_ALLOWED=NO
+          -quiet
+      - name: Build for iPhone
+        run: >-
+          xcodebuild build
+          -project Bucketdeck.xcodeproj
+          -scheme BucketdeckMobile
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath DerivedData
+          -disableAutomaticPackageResolution
           -quiet

@@ -24,7 +24,7 @@ struct OpenFavoriteIntent: OpenIntent {
   @MainActor func perform() async throws -> some IntentResult {
     await model.loadProfilesIfNeeded()
     guard model.profiles.contains(where: { $0.id == target.profileID }) else {
-      throw IntentFailure("This favorite's connection no longer exists.")
+      throw IntentFailure("This favorite’s connection no longer exists.")
     }
     model.open(target.location, inProfile: target.profileID)
     return .result()
@@ -49,45 +49,11 @@ struct OpenS3LocationIntent: AppIntent {
   @MainActor func perform() async throws -> some IntentResult {
     guard S3Location(link: location) != nil else {
       throw IntentFailure(
-        "Bucketdeck doesn't recognise this location. Use a link such as s3://bucket/photos/.")
+        "Bucketdeck doesn’t recognise this location. Use a link such as s3://bucket/photos/.")
     }
     await model.loadProfilesIfNeeded()
     guard model.openLink(location) else { throw IntentFailure("Add a connection in Bucketdeck first.") }
     return .result()
-  }
-}
-
-/// Link lifetimes offered by the Share Link sheet and Copy Share Link.
-enum ShareLinkExpiry: Int, AppEnum {
-  case fifteenMinutes = 900
-  case hour = 3600
-  case day = 86_400
-  case week = 604_800
-
-  static let typeDisplayRepresentation: TypeDisplayRepresentation = "Link Expiry"
-  static let caseDisplayRepresentations: [ShareLinkExpiry: DisplayRepresentation] = [
-    .fifteenMinutes: "15 minutes", .hour: "1 hour", .day: "1 day", .week: "7 days",
-  ]
-
-  var title: LocalizedStringResource {
-    Self.caseDisplayRepresentations[self]?.title ?? "\(rawValue) seconds"
-  }
-
-  /// Seconds a link signed with `credentials` lives, and why it may stop working sooner.
-  /// Nil when the credentials expire within a minute.
-  func lifetime(signedWith credentials: S3Credentials, now: Date = .now)
-    -> (seconds: TimeInterval, warning: String?)?
-  {
-    let requested = TimeInterval(rawValue)
-    guard let expiration = credentials.expiration else {
-      // Session tokens without a known expiry (pasted keys, static profiles) can end at any time.
-      let warning = "This link may stop working earlier because it was signed with temporary credentials."
-      return (requested, credentials.sessionToken == nil ? nil : warning)
-    }
-    let remaining = expiration.timeIntervalSince(now).rounded(.down)
-    if remaining >= requested { return (requested, nil) }
-    guard remaining >= 60 else { return nil }
-    return (remaining, "This link expires early, when the temporary credentials it was signed with do.")
   }
 }
 
@@ -181,5 +147,12 @@ struct BucketdeckShortcuts: AppShortcutsProvider {
       ],
       shortTitle: "Copy Share Link",
       systemImageName: "link.badge.plus")
+    #if PRO
+      AppShortcut(
+        intent: QuickShareIntent(),
+        phrases: ["Upload and copy a link with \(.applicationName)"],
+        shortTitle: "Upload and Copy Link",
+        systemImageName: "menubar.arrow.up.rectangle")
+    #endif
   }
 }

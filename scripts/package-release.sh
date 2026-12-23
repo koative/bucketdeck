@@ -30,10 +30,20 @@ if [[ $identity_record != *'"Developer ID Application:'* ]]; then
   exit 1
 fi
 
-if [[ -n $(git -C "$root" status --porcelain) ]]; then
-  echo "Commit or discard local changes before packaging a release." >&2
+# The official app includes Pro, whose code is in a private repository checked out as Pro/.
+if [[ ! -f $root/Pro/project.yml ]]; then
+  echo "Check out the Pro repository into Pro/ first; a release without it would take Pro away from its buyers." >&2
   exit 1
 fi
+
+for repository in "$root" "$root/Pro"; do
+  if [[ -n $(git -C "$repository" status --porcelain) ]]; then
+    echo "Commit or discard local changes in $repository before packaging a release." >&2
+    exit 1
+  fi
+done
+
+xcodegen generate --quiet --spec "$root/Pro/project.yml" --project "$root/Pro"
 
 # Apache 2.0 needs the bundled packages' licenses and notices in the app; the About window shows Credits.html.
 /usr/bin/python3 "$root/scripts/generate-credits.py" --check
@@ -53,7 +63,7 @@ work=$(mktemp -d "$distribution/.release.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
 xcodebuild archive \
-  -project "$root/Bucketdeck.xcodeproj" \
+  -project "$root/Pro/BucketdeckPro.xcodeproj" \
   -scheme Bucketdeck \
   -configuration Release \
   -destination 'generic/platform=macOS' \
@@ -80,8 +90,13 @@ if [[ $actual_version != "$version" ]]; then
   exit 1
 fi
 
+if [[ $(/usr/bin/plutil -extract CFBundleURLTypes xml1 -o - "$app/Contents/Info.plist") != *"<string>bucketdeck</string>"* ]]; then
+  echo "The archived app has no Pro in it." >&2
+  exit 1
+fi
+
 build_number=$(/usr/bin/plutil -extract CFBundleVersion raw -o - "$app/Contents/Info.plist")
-echo "Archived Bucketdeck $actual_version (build $build_number)."
+echo "Archived Bucketdeck $actual_version (build $build_number) with Pro at $(git -C "$root/Pro" rev-parse --short HEAD)."
 
 archs=" $(/usr/bin/lipo -archs "$app/Contents/MacOS/Bucketdeck") "
 if [[ $archs != *" arm64 "* || $archs != *" x86_64 "* ]]; then

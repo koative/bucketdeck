@@ -102,6 +102,26 @@ private actor ListingRepository: S3Repository {
     tags: [String: String]
   ) throws { throw unused }
 
+  func createBucket(profile: ConnectionProfile, credentials: S3Credentials, bucket: String) throws {
+    throw unused
+  }
+
+  func enableVersioning(profile: ConnectionProfile, credentials: S3Credentials, bucket: String) throws {
+    throw unused
+  }
+
+  func listPendingUploads(
+    profile: ConnectionProfile, credentials: S3Credentials, bucket: String, prefix: String
+  ) throws -> [PendingUpload] { throw unused }
+
+  func pendingUploadSize(
+    profile: ConnectionProfile, credentials: S3Credentials, bucket: String, upload: PendingUpload
+  ) throws -> Int64 { throw unused }
+
+  func abortPendingUpload(
+    profile: ConnectionProfile, credentials: S3Credentials, bucket: String, upload: PendingUpload
+  ) throws { throw unused }
+
   private var unused: S3Failure { S3Failure(category: .unsupportedOperation, message: "Not used here.") }
 }
 
@@ -207,8 +227,23 @@ private func object(_ key: String, _ data: Data, eTag: String? = nil) -> ObjectS
   try write("locked.txt", hello)
   try FileManager.default.setAttributes(
     [.posixPermissions: 0], ofItemAtPath: folder.appendingPathComponent("locked.txt").path)
+  // A folder nobody can open, and one whose files can be named but not read.
+  for (path, permissions) in [("closed", 0), ("sub/listed", 0o600)] {
+    try FileManager.default.createDirectory(
+      at: folder.appendingPathComponent(path), withIntermediateDirectories: true)
+    try write(path + "/inside.txt", hello)
+    try FileManager.default.setAttributes(
+      [.posixPermissions: permissions], ofItemAtPath: folder.appendingPathComponent(path).path)
+  }
+  defer {
+    for path in ["closed", "sub/listed"] {
+      try? FileManager.default.setAttributes(
+        [.posixPermissions: 0o700], ofItemAtPath: folder.appendingPathComponent(path).path)
+    }
+  }
   let repository = ListingRepository([
     object("backup/", Data()),
+    object("backup/closed/inside.txt", hello),
     object("backup/same.txt", hello),
     object("backup/changed.txt", hello, eTag: md5(Data("world".utf8))),
     object("backup/short.txt", Data("hi!".utf8)),
@@ -239,20 +274,96 @@ private func object(_ key: String, _ data: Data, eTag: String? = nil) -> ObjectS
       "odd.bin": .unverified, "huge-parts.bin": .unverified, "caf\u{E9}.txt": .identical,
       "quote \"x\", y.txt": .missingInS3,
       ".hidden": .missingInS3, ".git/config": .identical, "locked.txt": .unreadable,
-      "=SUM(A1).txt": .missingInS3,
+      "=SUM(A1).txt": .missingInS3, "closed/": .unreadable, "closed/inside.txt": .unreadable,
+      "sub/listed/": .unreadable,
+    ])
+  #expect(
+    Set(verification.entries.filter(\.isUnreadableHere).map(\.relativePath)) == [
+      "closed/", "sub/listed/", "locked.txt",
     ])
   #expect(
     verification.entries.contains {
       $0.relativePath.unicodeScalars.elementsEqual("caf\u{E9}.txt".unicodeScalars)
     })
-  #expect(verification.checkedFiles == 14)
-  #expect(verification.totalFiles == 14)
+  #expect(verification.checkedFiles == 17)
+  #expect(verification.totalFiles == 17)
   let csv = verification.csv()
   #expect(csv.hasPrefix("path,status,local_size,remote_size\r\n"))
   #expect(csv.contains("\r\n\"quote \"\"x\"\", y.txt\",missingInS3,1,\r\n"))
   #expect(csv.contains("\r\nshort.txt,sizeMismatch,2,3\r\n"))
   #expect(csv.contains("\r\n'=SUM(A1).txt,missingInS3,5,\r\n"))
   #expect(csv.contains("\r\nlocked.txt,unreadable,5,5\r\n"))
+}
+
+@Test func eTagsMatchPartsThatDontFallOnReadBoundaries() async throws {
+  let file = scratchDirectory()
+  let data = Data((0..<(3 << 20)).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ $0 >> 13) })
+  try data.write(to: file)
+  defer { try? FileManager.default.removeItem(at: file) }
+  let partSize = (1 << 20) + 7
+  let parts = stride(from: 0, to: data.count, by: partSize).map {
+    Data(Insecure.MD5.hash(data: data[$0..<min($0 + partSize, data.count)]))
+  }
+  #expect(
+    try await BackupVerification.eTags(of: file, partSizes: [nil, Int64(partSize), 3 << 20]) == [
+      md5(data), md5(parts.reduce(Data(), +)) + "-3", md5(Data(Insecure.MD5.hash(data: data))) + "-1",
+    ])
+}
+
+@MainActor
+@Test func bigFilesThatChangedAndKeptTheirSizeAreFound() async throws {
+  let folder = scratchDirectory()
+  try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  defer { try? FileManager.default.removeItem(at: folder) }
+  // 40 MiB: three of Bucketdeck's parts, seven of 6 MiB.
+  let old = Data(count: 40 << 20)
+  var new = old
+  new[new.count - 1] = 1
+  func tag(_ data: Data, partSize: Int) -> String {
+    let parts = stride(from: 0, to: data.count, by: partSize).map {
+      Data(Insecure.MD5.hash(data: data[$0..<min($0 + partSize, data.count)]))
+    }
+    return md5(parts.reduce(Data(), +)) + "-\(parts.count)"
+  }
+  let stored = Date(timeIntervalSince1970: 1_800_000_000)
+  let (own, other) = (tag(old, partSize: 16 << 20), tag(old, partSize: 10_000_000))
+  var objects: [ObjectSummary] = []
+  for (name, data, eTag, age) in [
+    ("same.bin", old, own, -3600.0), ("changed.bin", new, own, 3600),
+    ("changed-old-date.bin", new, own, -3600),
+    ("other-newer.bin", new, other, 3600), ("other-older.bin", new, other, -3600),
+  ] {
+    let file = folder.appendingPathComponent(name)
+    try data.write(to: file)
+    try FileManager.default.setAttributes(
+      [.modificationDate: stored.addingTimeInterval(age)], ofItemAtPath: file.path)
+    objects.append(
+      ObjectSummary(key: "backup/" + name, size: Int64(data.count), lastModified: stored, eTag: eTag))
+  }
+  let location = try S3Location(bucket: "test-bucket", prefix: "backup/")
+  func planned(trustsDates: Bool) async throws -> (sent: [String], unverified: [String]) {
+    let verification = BackupVerification(
+      repository: ListingRepository(objects), source: try source(), location: location, localFolder: folder,
+      trustsDates: trustsDates)
+    verification.start()
+    await verification.task?.value
+    let plan = FolderSync.plan(
+      .toS3, entries: verification.entries, location: location, localFolder: folder,
+      sendsNewerUnverified: true)
+    // Without asking for it, unproven files are left alone.
+    #expect(
+      !FolderSync.plan(.toS3, entries: verification.entries, location: location, localFolder: folder)
+        .items.contains { $0.relativePath.hasPrefix("other") })
+    return (
+      plan.items.map(\.relativePath).sorted(),
+      verification.entries.filter { $0.status == .unverified }.map(\.relativePath).sorted()
+    )
+  }
+  let quick = try await planned(trustsDates: true)
+  #expect(quick.sent == ["changed.bin", "other-newer.bin"])
+  let thorough = try await planned(trustsDates: false)
+  #expect(thorough.sent == ["changed-old-date.bin", "changed.bin", "other-newer.bin"])
+  #expect(thorough.unverified == ["other-newer.bin", "other-older.bin"])
 }
 
 // MARK: - ObjectListing
@@ -295,6 +406,22 @@ private func object(_ key: String, _ data: Data, eTag: String? = nil) -> ObjectS
   search.run(query: "photos")
   await search.task?.value
   #expect(search.results.isEmpty)
+}
+
+@MainActor
+@Test func deepSearchFindsFilesOfAKind() async throws {
+  let search = DeepSearch(
+    repository: ListingRepository(
+      keys: ["a/clip.mp4", "a/photo.jpg", "a/holiday.JPG", "a/images/", "a/notes.txt"], pageSize: 2),
+    source: try source(), location: try S3Location(bucket: "b", prefix: "a/"))
+
+  search.run(query: "", kind: .image)
+  await search.task?.value
+  #expect(search.results.map(\.key) == ["a/photo.jpg", "a/holiday.JPG"])
+
+  search.run(query: "holi", kind: .image)
+  await search.task?.value
+  #expect(search.results.map(\.key) == ["a/holiday.JPG"])
 }
 
 @MainActor

@@ -35,7 +35,7 @@ struct ChangePresentations: ViewModifier {
       } message: { confirmation in
         Text(
           confirmation.versioning == .enabled
-            ? "You can restore deleted files from Show Deleted Files." : "This can't be undone.")
+            ? "You can restore deleted files from Show Deleted Files." : "This can’t be undone.")
       }
   }
 
@@ -227,7 +227,7 @@ struct MoveSheet: View {
     let prefix = Self.prefix(path)
     if prefix == location?.prefix { return "The items are already in this folder." }
     if target.ids.contains(where: { $0.isFolder && prefix.hasPrefix($0.keyString) }) {
-      return "A folder can't be moved into itself."
+      return "A folder can’t be moved into itself."
     }
     return nil
   }

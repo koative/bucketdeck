@@ -5,6 +5,8 @@ import UniformTypeIdentifiers
 
 /// Inspector content that follows the selection: none, one item, or several.
 struct InspectorPane: View {
+  static let previewHeight: CGFloat = 216
+
   let rows: [BrowserRow]
   let browser: BrowserController
 
@@ -14,26 +16,75 @@ struct InspectorPane: View {
       // A fresh view per item and version, so nothing (details, a playing video) lingers.
       ObjectInspectorView(row: selected[0], browser: browser)
         .id([AnyHashable(selected[0].id), AnyHashable(selected[0].versionID)])
-    } else if selected.isEmpty {
-      ContentUnavailableView(
-        "No Selection", systemImage: "info.circle",
-        description: Text("Select a file or folder to see its details."))
     } else {
       let files = selected.compactMap(\.object)
-      ContentUnavailableView {
-        Label(countLabel(selected.count, "item"), systemImage: "square.stack")
-      } description: {
-        if !files.isEmpty {
-          Text(
-            "\(countLabel(files.count, "file")) · \(files.reduce(Int64.zero) { $0 + $1.size }.formatted(.byteCount(style: .file)))"
-          )
+      let bytes = files.reduce(Int64.zero) { $0 + $1.size }
+      VStack(spacing: 0) {
+        InspectorHeader(browser: browser) {
+          if !selected.isEmpty { RowFan(rows: Array(selected.prefix(3))) }
         }
-      } actions: {
-        Button("Download…") { browser.download(Set(selected.map(\.id))) }
-          .buttonStyle(.borderedProminent)
-          .disabled(files.isEmpty)
+        .frame(height: selected.isEmpty ? BucketHeader.height : InspectorPane.previewHeight)
+        VStack(spacing: 4) {
+          if selected.isEmpty {
+            Text("Nothing selected").font(.title3.weight(.semibold))
+            Text("Select a file or folder to see its details.").foregroundStyle(.secondary)
+          } else {
+            Text(countLabel(selected.count, "item")).font(.title3.weight(.semibold))
+            if !files.isEmpty {
+              Text("\(countLabel(files.count, "file")) · \(bytes.formatted(.byteCount(style: .file)))")
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+            }
+          }
+        }
+        .multilineTextAlignment(.center)
+        .accessibilityElement(children: .combine)
+        .padding(20)
+        .frame(maxHeight: selected.isEmpty ? .infinity : nil)
+        Spacer(minLength: 0)
+      }
+      .frame(maxWidth: .infinity)
+    }
+  }
+}
+
+/// The top of the inspector: a preview on the bucket's cover, which carries on under the toolbar like the header
+/// next to it.
+struct InspectorHeader<Content: View>: View {
+  let browser: BrowserController
+  @ViewBuilder let content: Content
+
+  var body: some View {
+    content
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .environment(\.colorScheme, .dark)
+      .background {
+        BucketHue(browser.model.browser.location?.bucket ?? "").color
+          .overlay(Color.black.opacity(0.12))
+          .ignoresSafeArea(edges: .top)
+      }
+  }
+}
+
+/// Several selected items as a small hand of pictures.
+private struct RowFan: View {
+  let rows: [BrowserRow]
+
+  var body: some View {
+    ZStack {
+      ForEach(Array(rows.enumerated().reversed()), id: \.element.id) { index, row in
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        BrowserArtwork(row: row, showsVideoBadge: false)
+          .frame(width: 150, height: 112)
+          .background(Color(white: 0.16))
+          .clipShape(shape)
+          .overlay { shape.strokeBorder(.white.opacity(0.3), lineWidth: 1) }
+          .shadow(color: .black.opacity(0.3), radius: 8, y: 4)
+          .rotationEffect(.degrees(Double(index) * 8), anchor: .bottomLeading)
+          .offset(x: CGFloat(index) * 12)
       }
     }
+    .accessibilityHidden(true)
   }
 }
 
@@ -53,70 +104,64 @@ struct ObjectInspectorView: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 0) {
-        artwork
-          .frame(height: 180)
-          .clipShape(.rect(cornerRadius: 12, style: .continuous))
+        InspectorHeader(browser: browser) { artwork }
+          .frame(height: InspectorPane.previewHeight)
 
-        Text(row.name)
-          .font(.title3.weight(.semibold))
-          .lineLimit(2)
-          .truncationMode(.middle)
-          .textSelection(.enabled)
-          .padding(.top, 16)
-
-        HStack(spacing: 8) {
-          Text([row.kindLabel, row.sizeLabel].compactMap { $0 }.joined(separator: " · "))
-          if row.isDeleted { InspectorBadge("Deleted", tint: .red) }
-        }
-        .font(.callout)
-        .foregroundStyle(.secondary)
-        .padding(.top, 4)
-
-        if let object = row.object {
-          actions(object)
-            .padding(.top, 18)
-        }
-
-        Divider()
-          .padding(.vertical, 20)
-
-        HStack(alignment: .firstTextBaseline) {
-          Text("Details")
-            .font(.headline)
-          Spacer()
-          if browser.canModify, let object = row.object, row.versionID == nil, !row.isDeleted {
-            Button("Edit…") { browser.requestEditMetadata(object) }
-              .controlSize(.small)
-              .help("Edit content headers, metadata and tags")
-          }
-        }
-        .padding(.bottom, 10)
-
-        if let object = row.object {
-          ObjectDetailsGrid(key: object.key, versionID: row.versionID, browser: browser) {
-            uriField
-            InspectorField("Size") { Text(Self.sizeText(object.size)) }
-            if let date = object.lastModified {
-              InspectorField("Modified") { Text(date.formatted(date: .abbreviated, time: .shortened)) }
+        VStack(alignment: .leading, spacing: 24) {
+          VStack(alignment: .leading, spacing: 4) {
+            Text(row.name)
+              .font(.title2.weight(.semibold))
+              .lineLimit(2)
+              .truncationMode(.middle)
+              .textSelection(.enabled)
+            HStack(spacing: 8) {
+              Text([row.kindLabel, row.sizeLabel].compactMap { $0 }.joined(separator: " · "))
+              if row.isDeleted { InspectorBadge("Deleted", tint: .red) }
             }
-            if let eTag = object.eTag {
-              InspectorField("ETag") {
-                InspectorValue(
-                  text: eTag.trimmingCharacters(in: CharacterSet(charactersIn: "\"")), monospaced: true)
+            .foregroundStyle(.secondary)
+            if let object = row.object {
+              actions(object).padding(.top, 14)
+            }
+          }
+
+          InspectorSection("Details") {
+            if browser.canModify, let object = row.object, row.versionID == nil, !row.isDeleted {
+              Button("Edit…") { browser.requestEditMetadata(object) }
+                .controlSize(.small)
+                .help("Edit content headers, metadata and tags")
+            }
+          } content: {
+            if let object = row.object {
+              ObjectDetailsGrid(key: object.key, versionID: row.versionID, browser: browser) {
+                uriField
+                InspectorField("Size") { Text(Self.sizeText(object.size)) }
+                if let date = object.lastModified {
+                  InspectorField("Modified") {
+                    Text(date.formatted(date: .abbreviated, time: .shortened))
+                  }
+                }
+                if let eTag = object.eTag {
+                  InspectorField("ETag") {
+                    InspectorValue(
+                      text: eTag.trimmingCharacters(in: CharacterSet(charactersIn: "\"")), monospaced: true)
+                  }
+                }
               }
+            } else {
+              InspectorGrid { uriField }
             }
           }
 
-          // ponytail: range reads have no version parameter, so photo info shows for current files only.
-          if isImage, row.versionID == nil {
-            PhotoInfoSection(key: object.key, model: model)
+          if let object = row.object {
+            // ponytail: range reads have no version parameter, so photo info shows for current files only.
+            if isImage, row.versionID == nil {
+              PhotoInfoSection(key: object.key, model: model)
+            }
+            VersionsSection(key: object.key, browser: browser)
           }
-          VersionsSection(key: object.key, browser: browser)
-        } else {
-          InspectorGrid { uriField }
         }
+        .padding(16)
       }
-      .padding(20)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
     .onDisappear(perform: stop)
@@ -140,7 +185,8 @@ struct ObjectInspectorView: View {
     if let player {
       InlinePlayerView(player: player)
     } else {
-      BrowserArtwork(row: row, contentMode: .fit, symbolSize: 56, showsVideoBadge: !canPlay)
+      let picture = BrowserArtwork(row: row, contentMode: .fit, symbolSize: 56, showsVideoBadge: !canPlay)
+      picture
         .accessibilityLabel("Preview of \(row.name)")
         .overlay {
           if canPlay, let object = row.object {
@@ -149,6 +195,15 @@ struct ObjectInspectorView: View {
               .controlSize(.large)
           }
         }
+        // The picture's own colours fill what its shape leaves empty, up under the toolbar.
+        .background {
+          BrowserArtwork(row: row, showsVideoBadge: false)
+            .blur(radius: 30, opaque: true)
+            .overlay(.black.opacity(0.35))
+            .ignoresSafeArea(edges: .top)
+            .accessibilityHidden(true)
+        }
+        .clipped(antialiased: false)
     }
   }
 
@@ -213,7 +268,7 @@ struct ObjectInspectorView: View {
         browser.download(object, versionID: row.versionID)
       }
       .actionStyle(titled: primaryTitled, stretches: true)
-      .buttonStyle(.borderedProminent)
+      .buttonStyle(.glassProminent)
       .help("Download…")
       Button("Share Link…", systemImage: "square.and.arrow.up") {
         browser.shareTarget = ShareTarget(object: object, versionID: row.versionID)
@@ -221,13 +276,18 @@ struct ObjectInspectorView: View {
       .actionStyle(titled: false, stretches: allIcons)
       .help("Share Link…")
     }
-    .buttonStyle(.bordered)
+    .buttonStyle(.glass)
   }
 
   /// Streams through a 1-hour presigned GET URL; nothing is downloaded to disk.
   private func play(_ object: ObjectSummary) {
     playerFailure = nil
     guard let source = model.downloadSource() else { return }
+    if source.profile.isDemo {
+      player = DemoRepository.bundledFile(forKey: object.key).map(AVPlayer.init(url:))
+      player?.play()
+      return
+    }
     Task {
       do {
         let url = try await model.repository.presignedURL(

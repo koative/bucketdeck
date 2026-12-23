@@ -5,8 +5,6 @@ import SwiftUI
 struct ObjectBrowserView: View {
   let model: AppModel
   @Bindable var browser: BrowserController
-  /// Nil while the sidebar is already visible.
-  let showSidebar: (() -> Void)?
   @FocusState private var isSearchFocused: Bool
   @State private var quickLook = QuickLookPanel()
   /// A Finder drag is over the content area (and not over a folder that takes it instead). The app's own
@@ -18,11 +16,14 @@ struct ObjectBrowserView: View {
     let rows = browser.rows()
     VStack(spacing: 0) {
       if let location = model.browser.location {
-        locationBar(location, rows: rows)
-        Divider()
+        // Search results and the filter bar show their own counts; a failed listing has nothing to count.
+        let counts =
+          !rows.isEmpty && browser.deepSearch == nil && !isFiltering && model.connectionFailure == nil
+          && model.browser.failure == nil
+        BucketHeader(location: location, count: counts ? countSummary(rows) : nil, browser: browser)
         HistoryBanner(browser: browser, deletedCount: isFiltering ? nil : rows.count(where: { $0.isDeleted }))
       }
-      // Every state fills the space below the location bar, so the bar stays at the top.
+      // Every state fills the space below the header, so the header stays at the top.
       content(rows)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .dropDestination(for: BrowserDrop.self, isEnabled: browser.canModify) { drops, _ in
@@ -41,7 +42,7 @@ struct ObjectBrowserView: View {
           }
         }
     }
-    .safeAreaInset(edge: .bottom) { TransfersBar(browser: browser) }
+    .safeAreaInset(edge: .bottom, spacing: 0) { ActionBar(rows: rows, browser: browser) }
     .inspector(isPresented: $browser.showsInspector) {
       InspectorPane(rows: rows, browser: browser)
         .inspectorColumnWidth(min: 260, ideal: 320, max: 440)
@@ -53,11 +54,7 @@ struct ObjectBrowserView: View {
         quickLook.close()
       }
     }
-    .searchable(
-      text: $browser.searchText, placement: .toolbar,
-      prompt: Text(model.browser.location.map { "Search \($0.displayName)" } ?? "Search")
-    )
-    .searchFocused($isSearchFocused)
+    .modifier(FolderSearch(browser: browser, focus: $isSearchFocused))
     .onChange(of: browser.searchFocusRequest) { isSearchFocused = true }
     .onChange(of: isSearchFocused) { browser.isSearchFocused = isSearchFocused }
     .onSubmit(of: .search) { browser.searchAll() }
@@ -97,33 +94,25 @@ struct ObjectBrowserView: View {
       failureView(failure)
     } else if model.browser.location == nil && (model.isConnecting || model.browser.isLoading) {
       ProgressView("Connecting…")
-    } else if model.selectedProfile == nil {
-      ContentUnavailableView {
-        Label("Welcome to Bucketdeck", systemImage: "externaldrive.connected.to.line.below")
-      } description: {
-        Text("Add an S3 connection to browse your files.")
-      } actions: {
-        Button("Add Connection…") { browser.editorTarget = EditorTarget(profile: nil) }
-          .buttonStyle(.borderedProminent)
-      }
+    } else if model.profiles.isEmpty {
+      WelcomeView(browser: browser)
+    } else if let profile = model.selectedProfile, model.browser.location == nil, !model.buckets.isEmpty {
+      ConnectionHomeView(profile: profile, browser: browser)
     } else if model.browser.location == nil {
       ContentUnavailableView {
-        Label(
-          model.buckets.isEmpty ? "No buckets available" : "Choose a bucket", systemImage: "shippingbox")
-      } description: {
-        Text(
-          model.buckets.isEmpty
-            ? "Enter a known bucket in connection settings if listing all buckets is restricted."
-            : "Select a bucket in the sidebar to browse its files."
-        )
-      } actions: {
-        if model.buckets.isEmpty {
-          Button("Edit Connection…") { browser.editorTarget = EditorTarget(profile: model.selectedProfile) }
-            .buttonStyle(.borderedProminent)
-        } else if let showSidebar {
-          Button("Show Sidebar", action: showSidebar)
-            .buttonStyle(.borderedProminent)
+        Label {
+          Text("No buckets yet")
+        } icon: {
+          BucketArt(cards: BucketArt.deck, width: 130)
         }
+      } description: {
+        Text("If your key can’t list buckets, enter the bucket’s name in the connection’s settings.")
+      } actions: {
+        if model.selectedProfile?.allowsChanges == true {
+          Button("New Bucket…") { browser.showsNewBucket = true }
+            .buttonStyle(.glassProminent)
+        }
+        Button("Edit Connection…") { browser.editorTarget = EditorTarget(profile: model.selectedProfile) }
       }
     } else if let search = browser.deepSearch {
       PreviewStatus(browser: browser)
@@ -148,11 +137,24 @@ struct ObjectBrowserView: View {
           Text("S3 returned only empty pages so far. More results may follow.")
         } actions: {
           Button("Continue Listing") { model.loadNextPage() }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.glassProminent)
             .disabled(model.browser.isLoading)
         }
       } else if rows.isEmpty {
-        ContentUnavailableView("This folder is empty", systemImage: "folder")
+        ContentUnavailableView {
+          Label {
+            Text("This folder is empty")
+          } icon: {
+            BucketArt(hue: BucketHue(model.browser.location?.bucket ?? ""), width: 110)
+          }
+        } description: {
+          if browser.canModify { Text("Drop files here, or choose them.") }
+        } actions: {
+          if browser.canModify {
+            Button("Upload Files…") { browser.uploadFiles() }
+              .buttonStyle(.glassProminent)
+          }
+        }
       } else if browser.layout == .grid {
         BrowserGrid(rows: rows, browser: browser)
       } else {
@@ -161,69 +163,11 @@ struct ObjectBrowserView: View {
     }
   }
 
-  private func locationBar(_ location: S3Location, rows: [BrowserRow]) -> some View {
-    let isFavorite = model.isFavorite(location)
-    return HStack(spacing: 8) {
-      Button {
-        browser.goToEnclosingFolder()
-      } label: {
-        Label("Enclosing Folder", systemImage: "chevron.up")
-      }
-      .labelStyle(.iconOnly)
-      .help("Enclosing Folder (⌘↑)")
-      .disabled(location.prefix.isEmpty)
-      LocationPath(location: location, browser: browser)
-      Spacer(minLength: 8)
-      // Search results and the filter bar show their own counts; a failed listing has nothing to count.
-      if browser.deepSearch == nil && !isFiltering && model.connectionFailure == nil
-        && model.browser.failure == nil
-      {
-        Text(countSummary(rows))
-          .font(.callout)
-          .foregroundStyle(.secondary)
-          .monospacedDigit()
-          .fixedSize()
-      }
-      if model.isConnecting || model.browser.isLoading {
-        ProgressView()
-          .controlSize(.small)
-          .accessibilityLabel("Loading")
-      }
-      Button {
-        browser.toggleFavorite(location)
-      } label: {
-        Label(
-          isFavorite ? "Remove from Favorites" : "Add to Favorites",
-          systemImage: isFavorite ? "star.fill" : "star")
-      }
-      .labelStyle(.iconOnly)
-      .help(isFavorite ? "Remove from Favorites (⌃⌘T)" : "Add to Favorites (⌃⌘T)")
-      Menu {
-        FolderMenuItems(location: location, browser: browser)
-      } label: {
-        Label("Folder Actions", systemImage: "ellipsis.circle")
-      }
-      .labelStyle(.iconOnly)
-      .menuStyle(.button)
-      .menuIndicator(.hidden)
-      .fixedSize()
-      .help("Folder actions")
-    }
-    .buttonStyle(.borderless)
-    .padding(.horizontal, 16)
-    .padding(.vertical, 8)
-  }
-
-  /// "3 folders · 12 files", or Finder's "2 of 15 selected". `rows` already leaves out the folder's own marker.
+  /// "3 folders · 12 files". `rows` already leaves out the folder's own marker.
   private func countSummary(_ rows: [BrowserRow]) -> String {
-    var parts: [String]
-    if browser.selection.isEmpty {
-      let folders = rows.count(where: { $0.isFolder })
-      parts = folders > 0 ? [countLabel(folders, "folder")] : []
-      parts.append(countLabel(rows.count - folders, "file"))
-    } else {
-      parts = ["\(browser.selection.count.formatted()) of \(rows.count.formatted()) selected"]
-    }
+    let folders = rows.count(where: { $0.isFolder })
+    var parts = folders > 0 ? [countLabel(folders, "folder")] : []
+    if folders == 0 || rows.count > folders { parts.append(countLabel(rows.count - folders, "file")) }
     if model.browser.nextToken != nil { parts.append("more available") }
     return parts.joined(separator: " · ")
   }
@@ -243,7 +187,7 @@ struct ObjectBrowserView: View {
     } actions: {
       HStack {
         Button("Try Again") { browser.refresh() }
-          .buttonStyle(.borderedProminent)
+          .buttonStyle(.glassProminent)
         if Self.editableCategories.contains(failure.category), let profile = model.selectedProfile {
           Button("Edit Connection…") { browser.editorTarget = EditorTarget(profile: profile) }
         }
@@ -263,7 +207,7 @@ struct ObjectBrowserView: View {
     switch category {
     case .authentication: "Credentials rejected"
     case .authorization: "Access denied"
-    case .network, .tls, .timeout: "Can't reach the endpoint"
+    case .network, .tls, .timeout: "Can’t reach the endpoint"
     case .notFound: "Not found"
     case .service: "Service unavailable"
     case .missingCredentials: "Credentials missing"
@@ -338,6 +282,11 @@ private struct ChangeMenuItems: View {
       Button("Move To…") { browser.requestMove(ids) }
         .disabled(unavailable)
         .help(reason)
+      #if PRO
+        // Reading is enough here; the other connection is the one that has to allow changes.
+        Button("Copy to Another Connection…") { browser.requestCopyAcross(ids) }
+          .disabled(browser.historyMode != nil)
+      #endif
       Button("Delete…", role: .destructive) { browser.requestDelete(ids) }
         .disabled(unavailable)
         .help(reason)
@@ -345,7 +294,7 @@ private struct ChangeMenuItems: View {
   }
 }
 
-/// Folder actions shared by folder context menus and the location bar.
+/// Folder actions shared by folder context menus and the header.
 struct FolderMenuItems: View {
   let location: S3Location
   let browser: BrowserController
@@ -378,99 +327,6 @@ struct FolderMenuItems: View {
   }
 }
 
-/// The location bar's path. Every enclosing folder is a button; narrow windows fold the middle into a menu.
-private struct LocationPath: View {
-  let location: S3Location
-  let browser: BrowserController
-
-  /// Ancestor the current drag is over; dropping there moves items up (or uploads Finder files there).
-  @State private var dropTarget: S3Location?
-
-  var body: some View {
-    // `parent` cuts at "/" scalars, so each ancestor is a byte-exact prefix of this location.
-    let path = Array(sequence(first: location, next: \.parent).reversed())
-    ViewThatFits(in: .horizontal) {
-      crumbs(path, folding: 0..<0)
-      if path.count > 3 { crumbs(path, folding: 1..<path.count - 2) }
-      crumbs(path, folding: 0..<path.count - 1)
-    }
-  }
-
-  private func crumbs(_ path: [S3Location], folding folded: Range<Int>) -> some View {
-    HStack(spacing: 4) {
-      ForEach(path.indices, id: \.self) { index in
-        if index == folded.lowerBound || !folded.contains(index) {
-          if index > 0 {
-            Image(systemName: "chevron.right")
-              .imageScale(.small)
-              .foregroundStyle(.tertiary)
-              .accessibilityHidden(true)
-          }
-          if folded.contains(index) {
-            Menu {
-              ForEach(path[folded], id: \.self) { folder in
-                Button(folder.displayName, systemImage: folder.prefix.isEmpty ? "shippingbox" : "folder") {
-                  browser.model.open(folder)
-                }
-              }
-            } label: {
-              Label("Enclosing Folders", systemImage: "ellipsis")
-            }
-            .labelStyle(.iconOnly)
-            .menuStyle(.button)
-            .menuIndicator(.hidden)
-            .fixedSize()
-          } else {
-            segment(path[index], isCurrent: index == path.count - 1)
-          }
-        }
-      }
-    }
-  }
-
-  @ViewBuilder
-  private func segment(_ folder: S3Location, isCurrent: Bool) -> some View {
-    let label = HStack(spacing: 4) {
-      if folder.prefix.isEmpty {
-        Image(systemName: "shippingbox")
-          .foregroundStyle(.secondary)
-          .accessibilityHidden(true)
-      }
-      Text(folder.displayName)
-        .lineLimit(1)
-        .truncationMode(.middle)
-    }
-    // Room for the drop highlight, on every segment so they stay evenly spaced.
-    .padding(.horizontal, 3)
-    Group {
-      if isCurrent {
-        label.fontWeight(.semibold)
-      } else {
-        Button {
-          browser.model.open(folder)
-        } label: {
-          label.foregroundStyle(.secondary)
-            .background(
-              dropTarget == folder ? Color.accentColor.opacity(0.25) : .clear, in: .rect(cornerRadius: 4))
-        }
-        .dropDestination(for: BrowserDrop.self, isEnabled: browser.canModify) { drops, _ in
-          browser.accept(drops, into: folder)
-        }
-        .dropConfiguration { BrowserController.dropConfiguration($0) }
-        .onDropSessionUpdated { session in
-          if browser.canModify && session.phase.isOver {
-            dropTarget = folder
-          } else if dropTarget == folder {
-            dropTarget = nil
-          }
-        }
-      }
-    }
-    .help(folder.displayString)
-    .contextMenu { FolderMenuItems(location: folder, browser: browser) }
-  }
-}
-
 /// While filtering: how many loaded items match, and a way to search the whole folder.
 private struct FilterBar: View {
   let rowCount: Int
@@ -497,7 +353,7 @@ private struct FilterBar: View {
   }
 }
 
-/// Under the location bar while browsing previous versions, or why that stopped.
+/// Under the header while browsing previous versions, or why that stopped.
 private struct HistoryBanner: View {
   let browser: BrowserController
   /// Deleted rows on screen; nil while filtering, when they'd count only the matches.
@@ -642,34 +498,130 @@ private struct PreviewStatus: View {
   }
 }
 
-/// Floating bottom bar: selection summary, then transfers. One transfer shows its progress and result inline;
-/// several show a summary that opens the list.
+/// What floats over the bottom of the files: transfers, and what can be done with the selection.
+private struct ActionBar: View {
+  let rows: [BrowserRow]
+  let browser: BrowserController
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    GlassEffectContainer(spacing: 8) {
+      VStack(spacing: 8) {
+        if !browser.transfers.isEmpty { TransfersBar(browser: browser) }
+        if !browser.selection.isEmpty { SelectionBar(rows: rows, browser: browser) }
+      }
+      .padding(.horizontal, 16)
+      .padding(.vertical, 12)
+      .frame(maxWidth: .infinity)
+    }
+    .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: browser.selection.isEmpty)
+    .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: browser.transfers.isEmpty)
+  }
+}
+
+extension View {
+  /// For a bar that files scroll beneath: without the priority VoiceOver and Voice Control press those files instead
+  /// of its buttons. On the bar alone, not the width around it, so the files beside it stay within reach.
+  fileprivate func floatsOverFiles() -> some View {
+    accessibilityElement(children: .contain).accessibilitySortPriority(1)
+  }
+}
+
+/// The selected files' actions, the ones people reach for most; the rest stay in the menus.
+private struct SelectionBar: View {
+  let rows: [BrowserRow]
+  let browser: BrowserController
+
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      bar.labelStyle(.titleAndIcon)
+      bar.labelStyle(.iconOnly)
+    }
+    .controlSize(.large)
+    .transition(.blurReplace)
+  }
+
+  private var bar: some View {
+    let ids = browser.selection
+    let files = browser.fileRows(for: ids)
+    let readOnly = browser.modifyUnavailableReason ?? ""
+    return HStack(spacing: 8) {
+      HStack(spacing: 2) {
+        Button {
+          browser.selection = []
+        } label: {
+          Label("Deselect All", systemImage: "xmark")
+            .labelStyle(.iconOnly)
+            .frame(width: 28, height: 28)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .help("Deselect All")
+        Text(summary(ids, files: files))
+          .monospacedDigit()
+          .lineLimit(1)
+          .fixedSize()
+      }
+      .padding(.leading, 6)
+      .padding(.trailing, 14)
+      .frame(height: 36)
+      .glassEffect(.regular, in: .capsule)
+      if files.contains(where: \.isDeleted) {
+        Button("Restore", systemImage: "arrow.uturn.backward") { browser.restore(ids) }
+          .disabled(browser.model.selectedProfile?.allowsChanges != true)
+      } else {
+        if ids.count == 1, files.count == 1 {
+          Button("Share Link", systemImage: "link") { browser.share(files[0].id) }
+            .help("Share Link…")
+        }
+        if browser.canModify {
+          Button("Move", systemImage: "folder") { browser.requestMove(ids) }
+            .help("Move To…")
+          Button("Delete", systemImage: "trash", role: .destructive) { browser.requestDelete(ids) }
+            .help("Delete…")
+        }
+      }
+      Button("Download", systemImage: "arrow.down.to.line") { browser.downloadSelection() }
+        .buttonStyle(.glassProminent)
+        .disabled(!browser.canDownloadSelection)
+        .help("Download…")
+    }
+    .buttonStyle(.glass)
+    .buttonBorderShape(.capsule)
+    .floatsOverFiles()
+    .accessibilityHint(readOnly)
+  }
+
+  /// "aw26-hero.jpg", "3 of 15 files · 12 MB" or "2 folders".
+  private func summary(_ ids: Set<BrowserRow.ID>, files: [BrowserRow]) -> String {
+    let count = "\(ids.count.formatted()) of \(rows.count.formatted()) selected"
+    let bytes = files.reduce(Int64.zero) { $0 + ($1.object?.size ?? 0) }
+    return files.isEmpty ? count : "\(count) · \(bytes.formatted(.byteCount(style: .file)))"
+  }
+}
+
+/// One transfer shows its progress and result inline; several show a summary that opens the list.
 private struct TransfersBar: View {
   let browser: BrowserController
   @State private var showsList = false
 
   var body: some View {
-    // The inspector already offers a single item's actions.
-    let selection = browser.selection
-    if !browser.transfers.isEmpty || selection.count > 1 || (!selection.isEmpty && !browser.showsInspector) {
-      GlassEffectContainer(spacing: 8) {
-        HStack(spacing: 12) { content }
-          .buttonStyle(.glass)
-          .padding(10)
-          .frame(maxWidth: .infinity)
-          .glassEffect(.regular, in: .rect(cornerRadius: 16))
-          .padding(.horizontal, 16)
-          .padding(.bottom, 8)
-      }
-    }
+    HStack(spacing: 12) { content }
+      .buttonStyle(.glass)
+      .padding(.leading, 16)
+      .padding(.trailing, 8)
+      .frame(minHeight: 44)
+      .frame(maxWidth: 640)
+      .glassEffect(.regular, in: .rect(cornerRadius: 22))
+      .floatsOverFiles()
+      .transition(.blurReplace)
   }
 
   @ViewBuilder
   private var content: some View {
     let transfers = browser.transfers
-    if transfers.isEmpty {
-      selectionSummary
-    } else if transfers.count == 1 {
+    if transfers.count == 1 {
       TransferRow(transfer: transfers[0], browser: browser)
     } else {
       summary(transfers)
@@ -714,24 +666,6 @@ private struct TransfersBar: View {
       totalBytes: transfers.reduce(0) { $0 + $1.progress.totalBytes })
   }
 
-  @ViewBuilder
-  private var selectionSummary: some View {
-    let files = browser.objects(for: browser.selection)
-    let bytes = files.reduce(Int64.zero) { $0 + $1.size }.formatted(.byteCount(style: .file))
-    let count = browser.selection.count
-    Text(
-      files.isEmpty
-        ? "\(countLabel(count, "folder")) selected"
-        : "\(countLabel(count, files.count == count ? "file" : "item")) selected · \(bytes)"
-    )
-    .font(.callout)
-    .lineLimit(1)
-    Spacer(minLength: 8)
-    Button("Deselect All") { browser.selection = [] }
-    Button("Download…", systemImage: "arrow.down.to.line") { browser.downloadSelection() }
-      .buttonStyle(.glassProminent)
-      .disabled(!browser.canDownloadSelection)
-  }
 }
 
 /// Every transfer, oldest first, each with its own Cancel or result actions.
@@ -832,18 +766,33 @@ private struct TransferRow: View {
   }
 }
 
+/// The toolbar's search field, only while there is a folder to search.
+private struct FolderSearch: ViewModifier {
+  @Bindable var browser: BrowserController
+  let focus: FocusState<Bool>.Binding
+
+  func body(content: Content) -> some View {
+    if let location = browser.model.browser.location {
+      content
+        .searchable(
+          text: $browser.searchText, placement: .toolbar, prompt: Text("Search \(location.displayName)")
+        )
+        .searchFocused(focus)
+    } else {
+      content
+    }
+  }
+}
+
 private struct TransferProgressBar: View {
   let progress: BatchDownloadProgress
 
   var body: some View {
     Group {
-      if progress.totalFiles == 0 {
-        ProgressView()  // Listing a folder before the transfer starts.
-      } else if progress.totalBytes > 0 {
-        ProgressView(value: Double(progress.receivedBytes), total: Double(progress.totalBytes))
+      if let fraction = progress.fraction {
+        ProgressView(value: fraction)
       } else {
-        // Deletes and empty files move no bytes.
-        ProgressView(value: Double(progress.completedFiles), total: Double(progress.totalFiles))
+        ProgressView()  // Listing a folder before the transfer starts.
       }
     }
     .progressViewStyle(.linear)

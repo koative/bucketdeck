@@ -4,11 +4,12 @@ import QuickLookThumbnailing
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Thumbnail or SF Symbol for a row. Unclipped: the caller applies the one clip shape it needs.
+/// Thumbnail for a row, or a tile in the colour of its kind. Unclipped: the caller applies the one clip shape it
+/// needs.
 struct BrowserArtwork: View {
   let row: BrowserRow
   var contentMode: ContentMode = .fill
-  var symbolSize: CGFloat = 42
+  var symbolSize: CGFloat = 38
   var showsVideoBadge = true
 
   @AppStorage("showsPreviews") private var showsPreviews = true
@@ -16,16 +17,16 @@ struct BrowserArtwork: View {
   var body: some View {
     // Overlays keep the layout at the proposed size; an aspect-filled thumbnail would otherwise grow
     // the view and push the video badge outside the caller's clip.
-    Color.secondary.opacity(0.08)
+    Color.clear
       .overlay {
         // Range reads have no version parameter, so versions use the full-download path only.
         let embedded = row.versionID == nil && Self.embedsThumbnail(row.fullKey)
         if showsPreviews, let object = row.object, embedded || row.hasThumbnail {
           BrowserThumbnail(
-            object: object, versionID: row.versionID, readsPrefix: embedded, symbol: row.symbol,
-            contentMode: contentMode, symbolSize: symbolSize)
+            object: object, versionID: row.versionID, readsPrefix: embedded, contentMode: contentMode,
+            placeholder: BrowserKindTile(row: row, symbolSize: symbolSize))
         } else {
-          symbolView
+          BrowserKindTile(row: row, symbolSize: symbolSize)
         }
       }
       .overlay(alignment: .bottomTrailing) {
@@ -39,16 +40,47 @@ struct BrowserArtwork: View {
       }
   }
 
-  private var symbolView: some View {
-    Image(systemName: row.symbol)
-      .font(.system(size: symbolSize, weight: .light))
-      .foregroundStyle(row.isFolder ? Color.accentColor : Color.secondary)
-  }
-
   /// Formats whose first bytes usually carry an EXIF thumbnail (JPEG, HEIF, TIFF, camera RAW).
   private static func embedsThumbnail(_ key: String) -> Bool {
     guard let type = UTType(filenameExtension: (key as NSString).pathExtension) else { return false }
     return [UTType.jpeg, .heic, .heif, .tiff, .rawImage].contains { type.conforms(to: $0) }
+  }
+}
+
+/// What stands in for a picture: the bucket's colour for folders, the kind's colour for files, with the file
+/// extension where there's room for it.
+private struct BrowserKindTile: View {
+  let row: BrowserRow
+  let symbolSize: CGFloat
+
+  // Optional for the same reason as in `BrowserThumbnail`.
+  @Environment(AppModel.self) private var model: AppModel?
+  @Environment(\.colorScheme) private var colorScheme
+
+  var body: some View {
+    let isLarge = symbolSize > 20
+    let kind = FileKind(name: row.name, isFolder: row.isFolder)
+    let type = (row.name as NSString).pathExtension
+    let color = color(kind)
+    color.opacity(isLarge ? (colorScheme == .dark ? 0.16 : 0.1) : 0)
+      .overlay {
+        VStack(spacing: 8) {
+          Image(systemName: row.isFolder ? "folder.fill" : row.symbol)
+            .font(.system(size: row.isFolder && isLarge ? symbolSize * 1.6 : symbolSize))
+            .symbolColorRenderingMode(row.isFolder ? .gradient : .flat)
+          if isLarge, !row.isFolder, (1...5).contains(type.count) {
+            Text(type.uppercased()).font(.callout.weight(.semibold))
+          }
+        }
+        .foregroundStyle(color)
+      }
+  }
+
+  private func color(_ kind: FileKind) -> Color {
+    guard row.isFolder, let bucket = model?.browser.location?.bucket else {
+      return kind == .other ? .secondary : kind.color
+    }
+    return BucketHue(bucket).tint(in: colorScheme)
   }
 }
 
@@ -57,14 +89,14 @@ private struct BrowserThumbnail: View {
   let versionID: String?
   /// Try the embedded thumbnail from the first `ImageMetadata.prefixLength` bytes before downloading.
   let readsPrefix: Bool
-  let symbol: String
   let contentMode: ContentMode
-  let symbolSize: CGFloat
+  let placeholder: BrowserKindTile
 
   // Optional: AppKit-hosted copies of a row (e.g. NSTableView drag images) render outside the window's
   // environment; they show the symbol instead of crashing.
   @Environment(AppModel.self) private var model: AppModel?
   @State private var image: NSImage?
+  @State private var hasFailed = false
   @State private var loadedKey: String?
 
   @MainActor private static let cache: NSCache<NSString, NSImage> = {
@@ -90,14 +122,16 @@ private struct BrowserThumbnail: View {
           .aspectRatio(contentMode: contentMode)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .transition(.opacity)
+      } else if let key, !hasFailed, !Self.failedKeys.contains(key) {
+        // Quiet while it loads, so a folder of photos doesn't flash its tiles first.
+        Color.primary.opacity(0.06)
       } else {
-        Image(systemName: symbol)
-          .font(.system(size: symbolSize, weight: .light))
-          .foregroundStyle(.secondary)
+        placeholder
       }
     }
     .animation(.easeOut(duration: 0.18), value: loadedKey)
     .task(id: key) {
+      hasFailed = false
       guard let key, let model, let source, Self.cache.object(forKey: key as NSString) == nil,
         !Self.failedKeys.contains(key)
       else { return }
@@ -126,6 +160,7 @@ private struct BrowserThumbnail: View {
         guard !Task.isCancelled else { return }
         guard let thumbnail else {
           Self.failedKeys.insert(key)
+          hasFailed = true
           return
         }
         Self.cache.setObject(thumbnail, forKey: key as NSString)
@@ -133,6 +168,7 @@ private struct BrowserThumbnail: View {
         loadedKey = key
       } catch {
         // Not recorded in `failedKeys`: network and credential errors are worth another try.
+        if !Task.isCancelled { hasFailed = true }
       }
     }
   }

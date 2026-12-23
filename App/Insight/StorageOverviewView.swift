@@ -7,6 +7,9 @@ struct StorageOverviewView: View {
   let model: AppModel
   let target: InsightTarget
 
+  #if PRO
+    @Environment(ProStore.self) private var pro
+  #endif
   @Environment(\.openWindow) private var openWindow
   @State private var source: AppModel.DownloadSource?
   @State private var sourceFailure: S3Failure?
@@ -15,21 +18,26 @@ struct StorageOverviewView: View {
   /// Scans stopped before they finished, so their totals are partial. Held strongly so identity is stable.
   @State private var stopped: [StorageScan] = []
   @State private var mode = Mode.treemap
+  @State private var showsPrice = false
   @State private var selectedFiles: Set<ObjectSummary.ID> = []
 
   private enum Mode: Hashable {
     case treemap, list
+    #if PRO
+      case cost
+    #endif
   }
 
   private var location: S3Location { target.location }
 
   var body: some View {
-    Group {
+    VStack(spacing: 0) {
+      header(scans.last)
       if let scan = scans.last {
         overview(scan)
       } else if let sourceFailure {
         ContentUnavailableView {
-          Label("Couldn't connect", systemImage: "externaldrive.badge.xmark")
+          Label("Couldn’t connect", systemImage: "externaldrive.badge.xmark")
         } description: {
           Text(sourceFailure.message)
         } actions: {
@@ -41,7 +49,8 @@ struct StorageOverviewView: View {
       }
     }
     .navigationTitle("Storage Overview")
-    .navigationSubtitle(scans.last?.location.displayString ?? location.displayString)
+    .toolbar(removing: .title)
+    .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
     .toolbar {
       ToolbarItem(placement: .navigation) {
         Button {
@@ -52,13 +61,18 @@ struct StorageOverviewView: View {
         .help("Back to the enclosing folder")
         .disabled(scans.count < 2)
       }
+      ToolbarSpacer(.flexible)
       ToolbarItem(placement: .primaryAction) {
         Picker("View", selection: $mode) {
-          Label("Treemap", systemImage: "square.grid.3x1.below.line.grid.1x2").tag(Mode.treemap)
-          Label("List", systemImage: "list.bullet").tag(Mode.list)
+          Image(systemName: "square.grid.3x1.below.line.grid.1x2").accessibilityLabel("Treemap")
+            .tag(Mode.treemap)
+          Image(systemName: "list.bullet").accessibilityLabel("List").tag(Mode.list)
+          #if PRO
+            Image(systemName: "dollarsign.circle").accessibilityLabel("Cost").tag(Mode.cost)
+          #endif
         }
         .pickerStyle(.segmented)
-        .help("Show as treemap or list")
+        .help("Choose what to show")
       }
       ToolbarItem(placement: .primaryAction) {
         if let scan = scans.last, scan.isRunning {
@@ -80,8 +94,20 @@ struct StorageOverviewView: View {
         }
       }
     }
+    .sheet(isPresented: $showsPrice) {
+      if let profile = source?.profile {
+        CustomPriceSheet(profile: profile) { if let scan = scans.last { rescan(scan) } }
+      }
+    }
     .task {
       if scans.isEmpty { await connectAndScan() }
+    }
+    .onChange(of: scans.last?.isRunning) {
+      // Only a whole bucket, completely listed, says anything on the bucket's card.
+      guard let scan = scans.last, !scan.isRunning, scan.failure == nil, !scan.truncated,
+        scan.location.prefix.isEmpty, !stopped.contains(where: { $0 === scan })
+      else { return }
+      BucketFacts(scan.summary).save(bucket: scan.location.bucket, profileID: target.profileID)
     }
     .onDisappear {
       for scan in scans where scan.isRunning {
@@ -93,14 +119,11 @@ struct StorageOverviewView: View {
   @ViewBuilder
   private func overview(_ scan: StorageScan) -> some View {
     VStack(spacing: 0) {
-      if scans.count > 1 || scan.summary.objectCount > 0 {
-        header(scan)
-        Divider()
-      }
+      if scan.summary.objectCount > 0 { partialNotice(scan) }
       if scan.summary.objectCount == 0 {
         if let failure = scan.failure {
           ContentUnavailableView {
-            Label("Couldn't scan this folder", systemImage: "exclamationmark.triangle")
+            Label("Couldn’t scan this folder", systemImage: "exclamationmark.triangle")
           } description: {
             VStack(spacing: 8) {
               Text(failure.message)
@@ -128,59 +151,138 @@ struct StorageOverviewView: View {
             description: Text("There are no files here."))
         }
       } else {
-        HSplitView {
-          Group {
-            switch mode {
-            case .treemap:
-              TreemapView(nodes: scan.summary.children, total: scan.summary.totalBytes) { open($0, in: scan) }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-            case .list:
-              ChildrenTable(nodes: scan.summary.children, total: scan.summary.totalBytes) {
-                open($0, in: scan)
-              }
-            }
-          }
-          .frame(minWidth: 360, maxWidth: .infinity, maxHeight: .infinity)
-          sidebar(scan.summary)
-            .frame(minWidth: 260, idealWidth: 320, maxWidth: 440)
-        }
+        #if PRO
+          if mode == .cost { costTab(scan) } else { contents(scan) }
+        #else
+          contents(scan)
+        #endif
       }
     }
   }
 
-  /// Breadcrumb when drilled in, the totals with the scan state, and a notice when the totals are partial.
-  /// The full location is the window subtitle, so it isn't repeated here.
-  private func header(_ scan: StorageScan) -> some View {
-    VStack(alignment: .leading, spacing: 6) {
-      if scans.count > 1 {
-        breadcrumb
-      }
-      if scan.summary.objectCount > 0 {
-        HStack(spacing: 8) {
-          HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(scan.summary.totalBytes.formatted(.byteCount(style: .file)))
-              .font(.title3.weight(.semibold))
-            Text(verbatim: "in \(countLabel(scan.summary.objectCount, "object"))")
-              .foregroundStyle(.secondary)
+  private func contents(_ scan: StorageScan) -> some View {
+    HSplitView {
+      Group {
+        switch mode {
+        case .treemap:
+          TreemapView(
+            nodes: scan.summary.children, total: scan.summary.totalBytes, contents: scan.summary.contents
+          ) { open($0, in: scan) }
+          .padding(.horizontal, 16)
+          .padding(.vertical, 12)
+        case .list:
+          ChildrenTable(nodes: scan.summary.children, total: scan.summary.totalBytes) {
+            open($0, in: scan)
           }
-          .monospacedDigit()
-          .accessibilityElement(children: .combine)
-          Spacer(minLength: 12)
-          if scan.isRunning {
-            ProgressView()
-              .controlSize(.small)
-              .accessibilityHidden(true)
-            Text("Scanning…")
-              .foregroundStyle(.secondary)
-          }
+        #if PRO
+          case .cost: EmptyView()  // Shown by costTab instead.
+        #endif
         }
-        partialNotice(scan)
+      }
+      .frame(minWidth: 360, maxWidth: .infinity, maxHeight: .infinity)
+      sidebar(scan.summary)
+        .frame(minWidth: 260, idealWidth: 320, maxWidth: 440)
+    }
+  }
+
+  #if PRO
+    @ViewBuilder
+    private func costTab(_ scan: StorageScan) -> some View {
+      if let cost = scan.summary.cost, let source {
+        if pro.isUnlocked {
+          CostView(
+            summary: scan.summary, cost: cost, source: source, location: scan.location, model: model
+          ) { open($0, in: scan) }
+        } else {
+          ProTeaser(feature: .costs, pro: pro)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+      } else {
+        ContentUnavailableView {
+          Label("No price for this storage", systemImage: "dollarsign.circle")
+        } description: {
+          Text("Bucketdeck has no price list for this service or region. Enter what you pay to see costs.")
+        } actions: {
+          Button("Enter a Price…") { showsPrice = true }
+            .buttonStyle(.glassProminent)
+        }
       }
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(.horizontal, 16)
-    .padding(.vertical, 12)
+  #endif
+
+  private var showsCost: Bool {
+    #if PRO
+      mode == .cost && pro.isUnlocked && scans.last?.summary.cost != nil
+    #else
+      false
+    #endif
+  }
+
+  /// The cost tab says the rest itself.
+  private var offersCost: Bool {
+    #if PRO
+      mode != .cost
+    #else
+      true
+    #endif
+  }
+
+  private func openCost() {
+    #if PRO
+      mode = .cost
+    #else
+      showsPrice = true
+    #endif
+  }
+
+  /// The folder on its bucket's cover: where it is, and the number the current tab is about.
+  private func header(_ scan: StorageScan?) -> some View {
+    let summary = scan?.summary
+    let cost = summary?.cost
+    return HStack(alignment: .bottom, spacing: 16) {
+      VStack(alignment: .leading, spacing: 2) {
+        breadcrumb
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+          if let cost, showsCost {
+            Text(money(cost.total, cost.pricing.currencyCode)).font(.system(size: 40, weight: .bold))
+            Text("a month, about \(money(cost.total * 12, cost.pricing.currencyCode)) a year")
+              .font(.title3)
+          } else if let summary, summary.objectCount > 0 {
+            Text(summary.totalBytes.formatted(.byteCount(style: .file)))
+              .font(.system(size: 40, weight: .bold))
+            Text(verbatim: "in \(countLabel(summary.objectCount, "object"))").font(.title3)
+          } else {
+            Text(Self.crumbName(scan?.location ?? location)).font(.system(size: 40, weight: .bold))
+          }
+          if scan?.isRunning == true {
+            ProgressView().controlSize(.small).accessibilityLabel("Scanning")
+          }
+        }
+        .lineLimit(1)
+        .monospacedDigit()
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+      }
+      Spacer(minLength: 12)
+      Group {
+        if showsCost {
+          Button("Change Price…") { showsPrice = true }
+        } else if let cost, offersCost {
+          Button("About \(money(cost.total, cost.pricing.currencyCode)) a month") { openCost() }
+            .monospacedDigit()
+            .help("Estimated from \(cost.pricing.source) list prices")
+            .contextMenu { Button("Enter Your Own Price…") { showsPrice = true } }
+        }
+      }
+      .buttonStyle(.glass)
+      .controlSize(.large)
+    }
+    .foregroundStyle(.white)
+    .padding(.horizontal, 20)
+    .padding(.top, 8)
+    .padding(.bottom, 16)
+    .environment(\.colorScheme, .dark)
+    .background { BucketCover(location.bucket).ignoresSafeArea(edges: .top) }
   }
 
   @ViewBuilder
@@ -206,28 +308,32 @@ struct StorageOverviewView: View {
     } icon: {
       Image(systemName: symbol).symbolRenderingMode(.multicolor)
     }
-    .font(.callout)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(.horizontal, 20)
+    .padding(.vertical, 10)
+    .background(.quinary)
   }
 
+  /// Before the first scan, the folder the window was opened for.
   private var breadcrumb: some View {
-    HStack(spacing: 2) {
+    HStack(spacing: 4) {
+      if scans.isEmpty { Text(location.displayString) }
       ForEach(scans.indices, id: \.self) { index in
         let name = Self.crumbName(scans[index].location)
         if index < scans.count - 1 {
           Button(name) { goBack(to: index) }
-            .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
+            .buttonStyle(.plain)
+            .pointerStyle(.link)
             .help(scans[index].location.displayString)
           Image(systemName: "chevron.right")
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(.tertiary)
+            .imageScale(.small)
+            .opacity(0.7)
             .accessibilityHidden(true)
         } else {
-          Text(name).fontWeight(.semibold)
+          Text(scans.count == 1 ? scans[index].location.displayString : name)
         }
       }
     }
-    .font(.callout)
     .lineLimit(1)
     .truncationMode(.middle)
   }
@@ -313,7 +419,7 @@ struct StorageOverviewView: View {
     let slash = path.lastIndex(of: "/")
     let name = slash.map { String(path[path.index(after: $0)...]) } ?? path
     let folder = slash.map { String(path[..<$0]) } ?? ""
-    let kind = TileKind(name: name, isFolder: false)
+    let kind = FileKind(name: name, isFolder: false)
     return HStack(spacing: 8) {
       Image(systemName: kind.symbol)
         .foregroundStyle(kind.color)
@@ -357,7 +463,8 @@ struct StorageOverviewView: View {
   /// Scans `folder` with the window's connection, pushed onto the drill-down path.
   private func startScan(_ folder: S3Location) {
     guard let source else { return }
-    let scan = StorageScan(repository: model.repository, source: source, location: folder)
+    let scan = StorageScan(
+      repository: model.repository, source: source, location: folder, pricing: source.profile.pricing)
     scans.append(scan)
     scan.start()
   }
@@ -424,10 +531,12 @@ private func storageClassColor(_ name: String) -> Color {
   }
 }
 
-/// Squarified treemap of a folder's children; clicking a folder tile opens it.
+/// Squarified treemap of a folder's children; clicking a folder tile opens it. Folder tiles are divided by the
+/// kinds of files inside them.
 private struct TreemapView: View {
   let nodes: [StorageSummary.Node]
   let total: Int64
+  let contents: [StorageSummary.Node.ID: [String: Int64]]
   let open: (StorageSummary.Node) -> Void
   @State private var hovered: StorageSummary.Node.ID?
 
@@ -466,17 +575,25 @@ private struct TreemapView: View {
     }
   }
 
+  /// What a tile is made of, largest first: a file's own kind, or the kinds inside a folder.
+  private func parts(_ node: StorageSummary.Node) -> [(kind: FileKind, bytes: Int64)] {
+    guard node.isFolder else { return [(FileKind(node), node.bytes)] }
+    return Dictionary(
+      (contents[node.id] ?? [:]).map { (FileKind(fileExtension: $0.key), $0.value) }, uniquingKeysWith: +
+    ).map { (kind: $0.key, bytes: $0.value) }.sorted { $0.bytes > $1.bytes }
+  }
+
   /// Kinds present with their share of the folder; drops the shares when the row gets too narrow.
   private func legend(_ shown: [StorageSummary.Node]) -> some View {
-    let bytes = Dictionary(shown.map { (TileKind($0), $0.bytes) }, uniquingKeysWith: +)
-    let kinds = TileKind.allCases.filter { bytes[$0] != nil }
+    let bytes = Dictionary(shown.flatMap(parts).map { ($0.kind, $0.bytes) }, uniquingKeysWith: +)
+    let kinds = FileKind.allCases.filter { bytes[$0, default: 0] > 0 }
     return ViewThatFits(in: .horizontal) {
       legendRow(kinds, bytes: bytes, withShares: true)
       legendRow(kinds, bytes: bytes, withShares: false)
     }
   }
 
-  private func legendRow(_ kinds: [TileKind], bytes: [TileKind: Int64], withShares: Bool) -> some View {
+  private func legendRow(_ kinds: [FileKind], bytes: [FileKind: Int64], withShares: Bool) -> some View {
     HStack(spacing: 12) {
       ForEach(kinds, id: \.self) { kind in
         HStack(spacing: 5) {
@@ -502,19 +619,26 @@ private struct TreemapView: View {
 
   @ViewBuilder
   private func tile(_ node: StorageSummary.Node, in rect: CGRect) -> some View {
-    let frame = rect.insetBy(dx: 1, dy: 1)
+    let frame = rect.insetBy(dx: 1.5, dy: 1.5)
     if frame.width >= 2, frame.height >= 2 {
-      let kind = TileKind(node)
+      let kind = FileKind(node)
       let size = node.bytes.formatted(.byteCount(style: .file))
       let objects = countLabel(node.objectCount, "object")
       let percent = share(node.bytes, of: total)
+      let parts = parts(node)
+      let inside =
+        node.isFolder
+        ? parts.prefix(3).map { "\($0.kind.title) \(share($0.bytes, of: node.bytes))" }.joined(
+          separator: ", ")
+        : ""
       let label = TileLabel(
         name: node.name, detail: "\(size) · \(percent)", count: node.isFolder ? objects : nil, kind: kind,
-        size: frame.size, highlighted: hovered == node.id
+        parts: parts, size: frame.size, highlighted: hovered == node.id
       )
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(
-        [node.name, kind.singular, size, "\(percent) of total", objects].joined(separator: ", "))
+        [node.name, kind.singular, size, "\(percent) of total", objects, inside].filter { !$0.isEmpty }
+          .joined(separator: ", "))
       Group {
         if node.isFolder {
           Button {
@@ -531,8 +655,11 @@ private struct TreemapView: View {
         }
       }
       .help(
-        [node.name, "\(size) · \(percent) of total · \(objects)", node.isFolder ? "Click to open" : nil]
-          .compactMap { $0 }.joined(separator: "\n")
+        [
+          node.name, "\(size) · \(percent) of total · \(objects)", inside,
+          node.isFolder ? "Click to open" : "",
+        ]
+        .filter { !$0.isEmpty }.joined(separator: "\n")
       )
       .onHover { inside in
         if inside {
@@ -547,13 +674,12 @@ private struct TreemapView: View {
 
   @ViewBuilder
   private func moreTile(count: Int, bytes: Int64, in rect: CGRect) -> some View {
-    let frame = rect.insetBy(dx: 1, dy: 1)
+    let frame = rect.insetBy(dx: 1.5, dy: 1.5)
     if count > 0, frame.width >= 2, frame.height >= 2 {
       let size = bytes.formatted(.byteCount(style: .file))
       TileLabel(
         name: "\(count.formatted()) more", detail: "\(size) · \(share(bytes, of: total))", count: nil,
-        kind: nil,
-        size: frame.size, highlighted: false
+        kind: nil, parts: [], size: frame.size, highlighted: false
       )
       .help("\(countLabel(count, "smaller item")) · \(size). Switch to List to see them.")
       .accessibilityElement(children: .ignore)
@@ -571,7 +697,9 @@ private struct TileLabel: View {
   /// Object count, shown for folders on tall tiles.
   let count: String?
   /// Nil for the "more" tile, drawn neutral so it doesn't read as "Other files".
-  let kind: TileKind?
+  let kind: FileKind?
+  /// The kinds the fill is divided into.
+  let parts: [(kind: FileKind, bytes: Int64)]
   let size: CGSize
   let highlighted: Bool
   @Environment(\.colorScheme) private var colorScheme
@@ -579,12 +707,11 @@ private struct TileLabel: View {
 
   var body: some View {
     let roomy = size.width >= 120 && size.height >= 52
-    let shape = RoundedRectangle(cornerRadius: min(5, min(size.width, size.height) / 3), style: .continuous)
+    let shape = RoundedRectangle(cornerRadius: min(9, min(size.width, size.height) / 3), style: .continuous)
     // Dark mode needs a denser tint to separate tiles from the window; light mode a paler one so text stays
     // dark-on-light. Either way the label uses the primary color for contrast.
-    let base = colorScheme == .dark ? 0.5 : 0.26
-    let fill = kind.map { $0.color.opacity(highlighted ? base + 0.18 : base) } ?? Color.primary.opacity(0.1)
-    let edge = kind?.color ?? Color.secondary
+    let tint = (colorScheme == .dark ? 0.55 : 0.34) + (highlighted ? 0.18 : 0)
+    let edge = parts.first?.kind.color ?? Color.secondary
     VStack(alignment: .leading, spacing: 2) {
       if size.width >= 36, size.height >= 18 {
         HStack(spacing: 4) {
@@ -623,7 +750,21 @@ private struct TileLabel: View {
     .padding(.horizontal, roomy ? 8 : 4)
     .padding(.vertical, roomy ? 6 : 3)
     .frame(width: size.width, height: size.height, alignment: .topLeading)
-    .background(fill, in: shape)
+    .background {
+      if parts.isEmpty {
+        Color.primary.opacity(0.1)
+      } else {
+        Canvas { context, size in
+          let rects = Treemap.layout(parts.map { Double($0.bytes) }, in: CGRect(origin: .zero, size: size))
+          for (part, rect) in zip(parts, rects) where rect.width > 0 && rect.height > 0 {
+            let inner =
+              parts.count == 1
+              ? rect : rect.insetBy(dx: min(0.5, rect.width / 4), dy: min(0.5, rect.height / 4))
+            context.fill(Path(inner), with: .style(part.kind.color.opacity(tint).gradient))
+          }
+        }
+      }
+    }
     .overlay {
       if isFocused {
         shape.strokeBorder(Color.accentColor, lineWidth: 2)
@@ -637,82 +778,6 @@ private struct TileLabel: View {
   }
 }
 
-private enum TileKind: CaseIterable {
-  case folder, image, video, audio, archive, document, other
-
-  init(_ node: StorageSummary.Node) {
-    self.init(name: node.name, isFolder: node.isFolder)
-  }
-
-  init(name: String, isFolder: Bool) {
-    guard !isFolder else {
-      self = .folder
-      return
-    }
-    let type = UTType(filenameExtension: (name as NSString).pathExtension)
-    self =
-      switch type {
-      case let type? where type.conforms(to: .image): .image
-      case let type? where type.conforms(to: .movie): .video
-      case let type? where type.conforms(to: .audio): .audio
-      case let type? where type.conforms(to: .archive): .archive
-      case let type?
-      where [.text, .pdf, .presentation, .spreadsheet].contains(where: { type.conforms(to: $0) }):
-        .document
-      default: .other
-      }
-  }
-
-  var title: String {
-    switch self {
-    case .folder: "Folders"
-    case .image: "Images"
-    case .video: "Videos"
-    case .audio: "Audio"
-    case .archive: "Archives"
-    case .document: "Documents"
-    case .other: "Other files"
-    }
-  }
-
-  /// VoiceOver's name for one tile.
-  var singular: String {
-    switch self {
-    case .folder: "Folder"
-    case .image: "Image"
-    case .video: "Video"
-    case .audio: "Audio"
-    case .archive: "Archive"
-    case .document: "Document"
-    case .other: "File"
-    }
-  }
-
-  var symbol: String {
-    switch self {
-    case .folder: "folder.fill"
-    case .image: "photo"
-    case .video: "film"
-    case .audio: "waveform"
-    case .archive: "archivebox"
-    case .document: "doc.text"
-    case .other: "doc"
-    }
-  }
-
-  var color: Color {
-    switch self {
-    case .folder: .blue
-    case .image: .purple
-    case .video: .pink
-    case .audio: .orange
-    case .archive: .brown
-    case .document: .green
-    case .other: .gray
-    }
-  }
-}
-
 /// The accessible alternative to the treemap: every child with its size, object count and share.
 private struct ChildrenTable: View {
   let nodes: [StorageSummary.Node]
@@ -723,7 +788,7 @@ private struct ChildrenTable: View {
   var body: some View {
     Table(nodes, selection: $selection) {
       TableColumn("Name") { node in
-        let kind = TileKind(node)
+        let kind = FileKind(node)
         Label {
           Text(node.name)
         } icon: {

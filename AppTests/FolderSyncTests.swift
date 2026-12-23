@@ -185,7 +185,9 @@ private func trash(into folder: URL) -> @Sendable (URL) throws -> Void {
 
   let sync = FolderSync(plan: plan, repository: repository, source: try source(allowsChanges: true))
   sync.start()
+  #expect(FolderSync.running.contains(ObjectIdentifier(sync)))
   await sync.task?.value
+  #expect(!FolderSync.running.contains(ObjectIdentifier(sync)))
 
   let uploads = await repository.uploads
   #expect(Set(uploads.map(\.key)) == ["backup/changed.txt", "backup/photos/new.jpg", "backup/sub/bad.txt"])

@@ -30,13 +30,9 @@ add() { printf '%s\n%s\n' "$1" "$2" >> "$list"; }
 # sparse <path> <MB>: placeholder bytes for large backups and installers; nobody opens them.
 sparse() { dd if=/dev/zero of="$1" bs=1 count=0 seek="$2"m 2>/dev/null; }
 
-# Studio: the autumn campaign (generated photos and videos) and the summer one (the travel set).
-for file in "$root"/docs/demo-assets/studio/* "$root"/docs/demo-assets/travel/*; do
-  [ -f "$file" ] || continue
-  case "$file" in
-    */studio/*) add "$file" "$studio/campaigns/2026-autumn/${file##*/}" ;;
-    *) add "$file" "$studio/campaigns/2026-summer/${file##*/}" ;;
-  esac
+# Studio: the autumn campaign's pictures and films.
+for file in "$root"/docs/demo-assets/studio/*; do
+  [ ! -f "$file" ] || add "$file" "$studio/campaigns/2026-autumn/${file##*/}"
 done
 
 # The autumn campaign's selects as one real ZIP, and its shot list as a PDF.
@@ -102,7 +98,7 @@ done
 # Customer uploads: full-size copies of the demo photos under random IDs.
 i=0
 while [ $i -lt 1800 ]; do
-  for file in "$root"/docs/demo-assets/travel/*.png "$root"/docs/demo-assets/studio/*.jpg; do
+  for file in "$root"/docs/demo-assets/studio/*.jpg; do
     [ -f "$file" ] && [ $i -lt 1800 ] || continue
     add "$file" "$platform/user-uploads/$(uuidgen | tr 'A-Z' 'a-z').${file##*.}"
     i=$((i + 1))

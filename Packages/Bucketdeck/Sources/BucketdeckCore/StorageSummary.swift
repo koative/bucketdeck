@@ -10,6 +10,8 @@ public struct StorageSummary: Sendable {
     public let isFolder: Bool
     public let bytes: Int64
     public let objectCount: Int
+    /// Estimated storage cost for a month; zero without a price list.
+    public let monthlyCost: Double
   }
 
   public let prefix: String
@@ -17,11 +19,16 @@ public struct StorageSummary: Sendable {
   public private(set) var objectCount: Int = 0
   /// Top 20 objects by size.
   public private(set) var largest: [ObjectSummary] = []
+  /// Nil when the service has no public price list.
+  public private(set) var cost: CostTally?
+  /// Bytes per lowercase file extension inside each folder, by the folder's `Node.id`; "" is everything else.
+  public private(set) var contents: [Node.ID: [String: Int64]] = [:]
   private var nodes: [[UInt8]: Node] = [:]
   private var classes: [String: (bytes: Int64, objectCount: Int)] = [:]
 
-  public init(prefix: String) {
+  public init(prefix: String, pricing: StoragePricing? = nil) {
     self.prefix = prefix
+    cost = pricing.map { CostTally(pricing: $0) }
   }
 
   /// Adds objects listed under `prefix`; each child is the first path component after it
@@ -31,6 +38,7 @@ public struct StorageSummary: Sendable {
     for object in objects {
       totalBytes += object.size
       objectCount += 1
+      let monthlyCost = cost?.add(object) ?? 0
       let storageClass = object.storageClass ?? "STANDARD"
       classes[storageClass, default: (0, 0)].bytes += object.size
       classes[storageClass, default: (0, 0)].objectCount += 1
@@ -43,9 +51,23 @@ public struct StorageSummary: Sendable {
       let old = nodes[id]
       nodes[id] = Node(
         id: id, name: old?.name ?? String(decoding: nameBytes, as: UTF8.self), isFolder: slash != nil,
-        bytes: (old?.bytes ?? 0) + object.size, objectCount: (old?.objectCount ?? 0) + 1)
+        bytes: (old?.bytes ?? 0) + object.size, objectCount: (old?.objectCount ?? 0) + 1,
+        monthlyCost: (old?.monthlyCost ?? 0) + monthlyCost)
+      if slash != nil, object.size > 0 {
+        var type = Self.fileExtension(rest)
+        // Names like "log.000123" would otherwise make one entry per file.
+        if contents[id]?[type] == nil, contents[id, default: [:]].count >= 40 { type = "" }
+        contents[id, default: [:]][type, default: 0] += object.size
+      }
     }
     largest = Array((largest + objects).sorted { $0.size > $1.size }.prefix(20))
+  }
+
+  private static func fileExtension(_ path: ArraySlice<UInt8>) -> String {
+    let name = path[(path.lastIndex(of: UInt8(ascii: "/")).map { $0 + 1 } ?? path.startIndex)...]
+    guard let dot = name.lastIndex(of: UInt8(ascii: ".")), dot != name.startIndex, name.endIndex - dot <= 12
+    else { return "" }
+    return String(decoding: name[(dot + 1)...], as: UTF8.self).lowercased()
   }
 
   /// Direct children, largest first.

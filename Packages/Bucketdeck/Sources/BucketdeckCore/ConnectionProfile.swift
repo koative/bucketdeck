@@ -48,7 +48,9 @@ public struct ConnectionProfile: Codable, Identifiable, Hashable, Sendable {
     self.region = region
     self.addressingStyle = addressingStyle
     self.knownBucket = knownBucket
-    self.startingPrefix = startingPrefix
+    // It names a folder. Without its slash, "photos" would put uploads next to the folder, as "photosIMG_1.jpg".
+    self.startingPrefix =
+      startingPrefix.isEmpty || startingPrefix.hasSuffix("/") ? startingPrefix : startingPrefix + "/"
     self.credentialReference = credentialReference
     self.credentialSource = credentialSource
     self.favorites = favorites
@@ -91,10 +93,10 @@ public struct ConnectionProfile: Codable, Identifiable, Hashable, Sendable {
       return "Amazon S3 needs virtual-host addressing for this bucket. Choose Automatic or Virtual host."
     case .virtualHost:
       if !["", "/"].contains(endpoint.url.path(percentEncoded: true)) {
-        return "Virtual-host addressing can't be used with an endpoint path. Choose Path style."
+        return "Virtual-host addressing can’t be used with an endpoint path. Choose Path style."
       }
       guard bucket.contains(".") else { return nil }
-      return "Virtual-host addressing can't be used with a bucket name that contains dots. "
+      return "Virtual-host addressing can’t be used with a bucket name that contains dots. "
         + "Choose Automatic or Path style."
     }
   }

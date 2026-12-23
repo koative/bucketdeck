@@ -34,16 +34,16 @@ final class DeepSearch {
     self.matchLimit = matchLimit
   }
 
-  /// Cancels any running search and starts one for `query` (case- and diacritic-insensitive substring).
-  /// A blank query just clears the results.
-  func run(query: String) {
+  /// Cancels any running search and starts one for `query` (case- and diacritic-insensitive substring), a kind of
+  /// file, or both. A blank query without a kind just clears the results.
+  func run(query: String, kind: FileKind? = nil) {
     cancel()
     results = []
     scanned = 0
     truncated = false
     failure = nil
     let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !query.isEmpty else { return }
+    guard !query.isEmpty || kind != nil else { return }
     isRunning = true
     task = Task {
       do {
@@ -58,7 +58,9 @@ final class DeepSearch {
             }
             count += 1
             if let name = relativeKey(object.key, under: location.prefix),
-              name.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+              query.isEmpty
+                || name.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil,
+              kind == nil || FileKind(name: name, isFolder: name.hasSuffix("/")) == kind
             {
               found.append(object)
             }

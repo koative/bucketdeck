@@ -53,3 +53,26 @@ public struct S3Endpoint: Codable, Hashable, Sendable {
     try container.encode(absoluteString)
   }
 }
+
+extension S3Endpoint {
+  /// What is wrong with a typed endpoint, in words for its form; nil when it can be used.
+  public static func problem(in text: String) -> String? {
+    if text.isEmpty { return "Enter an endpoint URL." }
+    do {
+      _ = try S3Endpoint(text)
+      return nil
+    } catch ValidationError.unsupportedScheme {
+      return "The endpoint URL must start with https:// or http://."
+    } catch ValidationError.missingHost {
+      return "Add a host name, such as https://s3.example.com."
+    } catch ValidationError.userInfoNotAllowed {
+      return "Remove the user name and password from the URL. Enter credentials below."
+    } catch ValidationError.queryOrFragmentNotAllowed {
+      return "Remove the query (?…) or fragment (#…) from the URL."
+    } catch ValidationError.encodedPathNotSupported {
+      return "Encoded characters (%) in the endpoint path aren’t supported."
+    } catch {
+      return "Enter a valid URL, such as https://s3.example.com."
+    }
+  }
+}

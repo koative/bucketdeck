@@ -57,6 +57,21 @@ private let history = [
   #expect(summary.storageClasses.map(\.objectCount) == [4, 1])
 }
 
+@Test func storageSummaryCountsFileTypesInsideFolders() {
+  var summary = StorageSummary(prefix: "p/")
+  summary.add(
+    [("p/x/a.MOV", 5), ("p/x/y.z/b.mov", 7), ("p/x/y.z/readme", 2), ("p/x/.env", 1), ("p/top.mov", 9)].map {
+      ObjectSummary(key: $0.0, size: $0.1, lastModified: nil, eTag: nil)
+    })
+  #expect(summary.contents == [Array("x/".utf8): ["mov": 12, "": 3]])
+
+  // One file type per file, as in "log.000123", stays bounded.
+  summary.add((1...500).map { ObjectSummary(key: "p/logs/log.\($0)", size: 1, lastModified: nil, eTag: nil) })
+  let logs = summary.contents[Array("logs/".utf8)] ?? [:]
+  #expect(logs.count <= 41)
+  #expect(logs.values.reduce(0, +) == 500)
+}
+
 @Test func storageSummaryKeepsNormalizationVariantsDistinct() {
   var summary = StorageSummary(prefix: "")
   summary.add([

@@ -134,6 +134,19 @@ import Testing
   #expect(decoded == updated)
 }
 
+@Test func startingFolderAlwaysEndsInASlash() throws {
+  func prefix(_ typed: String) throws -> String {
+    ConnectionProfile(
+      name: "", endpoint: try S3Endpoint("https://s3.example.com"), region: "auto", addressingStyle: .path,
+      startingPrefix: typed
+    ).startingPrefix
+  }
+  // Without it an upload into "photos" would be stored as "photosIMG_1.jpg".
+  #expect(try prefix("photos") == "photos/")
+  #expect(try prefix("photos/2026/") == "photos/2026/")
+  #expect(try prefix("") == "")
+}
+
 @Test func versionIdentityKeepsDistinctUTF8Keys() {
   func version(_ key: String) -> ObjectVersion {
     ObjectVersion(

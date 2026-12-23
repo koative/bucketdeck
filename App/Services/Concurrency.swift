@@ -23,6 +23,7 @@ final class BatchTally: Sendable {
     var bytes: [Int64]
     var receivedBytes: Int64 = 0
     var completedFiles = 0
+    var doneBytes: Int64 = 0
     var failures: [(index: Int, keys: [String])] = []
   }
 
@@ -53,6 +54,9 @@ final class BatchTally: Sendable {
     update(index, bytes: items[index].bytes, files: items[index].files, failedKeys: failedKeys)
   }
 
+  /// Listed bytes of the items that finished without a failure.
+  var doneBytes: Int64 { state.withLock(\.doneBytes) }
+
   /// Delivers the last progress; files done, and failed keys in item order.
   func result() async -> (done: Int, failedKeys: [String]) {
     await throttle.finish()
@@ -66,6 +70,7 @@ final class BatchTally: Sendable {
       state.receivedBytes += bytes - state.bytes[index]
       state.bytes[index] = bytes
       state.completedFiles += files
+      if files > 0, failedKeys.isEmpty { state.doneBytes += bytes }
       if !failedKeys.isEmpty { state.failures.append((index, failedKeys)) }
       // Sent under the lock so updates reach the throttle in order.
       throttle.send(

@@ -4,7 +4,7 @@ import PackageDescription
 
 let package = Package(
   name: "Bucketdeck",
-  platforms: [.macOS("26.0")],
+  platforms: [.macOS("26.0"), .iOS("26.0")],
   products: [
     .library(name: "BucketdeckCore", targets: ["BucketdeckCore"]),
     .library(name: "BucketdeckS3", targets: ["BucketdeckS3"]),

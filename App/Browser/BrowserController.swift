@@ -13,6 +13,8 @@ enum BrowserLayout: String {
 struct EditorTarget: Identifiable {
   let id = UUID()
   let profile: ConnectionProfile?
+  /// The service a new connection starts with.
+  var provider = ProviderPreset.amazon
 }
 
 /// `move` = rename or move (copy, then delete the source); `copy` = ⌥-drop copies; `restore` = copy an old
@@ -36,8 +38,9 @@ final class Transfer: Identifiable {
   let kind: TransferKind
   /// Nil for several files.
   let name: String?
-  fileprivate(set) var progress: BatchDownloadProgress
-  fileprivate(set) var result: TransferResult?
+  var progress: BatchDownloadProgress { didSet { onChange?() } }
+  fileprivate(set) var result: TransferResult? { didSet { onChange?() } }
+  @ObservationIgnored fileprivate var onChange: (@MainActor () -> Void)?
   @ObservationIgnored fileprivate var task: Task<Void, Never>?
 
   fileprivate init(kind: TransferKind, name: String?, progress: BatchDownloadProgress) {
@@ -62,10 +65,6 @@ struct ConflictPrompt: Identifiable {
   let isFolder: Bool
   /// Conflicts after this one in the same operation, for "Apply to all".
   let remaining: Int
-}
-
-enum ConflictChoice {
-  case replace, keepBoth, skip
 }
 
 struct RenameTarget: Identifiable {
@@ -171,6 +170,9 @@ final class BrowserController {
   var showsInspector = false
   var editorTarget: EditorTarget?
   var showsLocationSheet = false
+  /// The ⌘K palette over the browser window.
+  var showsPalette = false
+  var showsNewBucket = false
   var showsAsOfSheet = false
   var shareTarget: ShareTarget?
   /// Message of the last failed favorites change, shown in an alert.
@@ -227,8 +229,17 @@ final class BrowserController {
   var newFolderParent: S3Location?
   var renameTarget: RenameTarget?
   var moveTarget: MoveTarget?
+  #if PRO
+    var copyAcrossTarget: CopyAcrossTarget?
+  #endif
   var deleteConfirmation: DeleteConfirmation?
   var metadataTarget: MetadataTarget?
+
+  /// Notifications and Dock progress; nil in tests.
+  @ObservationIgnored var attention: Attention?
+  #if PRO
+    @ObservationIgnored var pro: ProStore?
+  #endif
 
   @ObservationIgnored private var anchor: BrowserRow.ID?
   @ObservationIgnored private var selectionAfterLoad: BrowserRow.ID?
@@ -249,9 +260,14 @@ final class BrowserController {
   }
 
   var isSheetPresented: Bool {
-    editorTarget != nil || showsLocationSheet || showsAsOfSheet || shareTarget != nil
+    #if PRO
+      if copyAcrossTarget != nil || pro?.offer != nil { return true }
+    #endif
+    return editorTarget != nil || showsLocationSheet || showsPalette || showsNewBucket || showsAsOfSheet
+      || shareTarget != nil
       || newFolderParent != nil
-      || renameTarget != nil || moveTarget != nil || metadataTarget != nil || conflict != nil
+      || renameTarget != nil || moveTarget != nil
+      || metadataTarget != nil || conflict != nil
       || deleteConfirmation != nil
   }
 
@@ -468,6 +484,9 @@ final class BrowserController {
     newFolderParent = nil
     renameTarget = nil
     moveTarget = nil
+    #if PRO
+      copyAcrossTarget = nil
+    #endif
     deleteConfirmation = nil
     metadataTarget = nil
     shareTarget = nil
@@ -796,7 +815,7 @@ final class BrowserController {
       reveal: result.directory, failedKeys: result.failedKeys)
   }
 
-  private static func finished(_ result: ChangeResult, _ verb: String) -> TransferResult {
+  static func finished(_ result: ChangeResult, _ verb: String) -> TransferResult {
     let done = countLabel(result.done, "file")
     let message =
       result.cancelled
@@ -810,16 +829,18 @@ final class BrowserController {
   }
 
   /// Shown while a transfer lists what it will do.
-  private static let preparing = BatchDownloadProgress(
+  static let preparing = BatchDownloadProgress(
     completedFiles: 0, totalFiles: 0, receivedBytes: 0, totalBytes: 0)
 
   /// Adds a running transfer and runs `work` for it. A cancelled transfer that throws leaves the bar.
-  private func start(
+  func start(
     _ kind: TransferKind, name: String?, _ progress: BatchDownloadProgress,
     _ work: @escaping @MainActor (Transfer) async throws -> TransferResult
   ) {
     let transfer = Transfer(kind: kind, name: name, progress: progress)
+    transfer.onChange = { [weak self] in self?.updateDock() }
     transfers.append(transfer)
+    attention?.prepare()
     transfer.task = Task {
       do {
         transfer.result = try await work(transfer)
@@ -837,12 +858,22 @@ final class BrowserController {
           transfers.removeAll { $0 === transfer }
         } else {
           transfer.result = TransferResult(
-            message: "Couldn't \(verb) \(name ?? "the files"). \(AppModel.failure(for: error).message)",
+            message: "Couldn’t \(verb) \(name ?? "the files"). \(AppModel.failure(for: error).message)",
             succeeded: false, reveal: nil, failedKeys: [])
         }
       }
       transfer.task = nil
+      if let result = transfer.result {
+        attention?.notify(result.succeeded ? "Transfer finished" : "Transfer needs attention", result.message)
+      }
+      updateDock()
     }
+  }
+
+  private func updateDock() {
+    let running = transfers.filter(\.isRunning)
+    let fractions = running.compactMap(\.progress.fraction)
+    attention?.showProgress(fractions.isEmpty ? nil : fractions.reduce(0, +) / Double(fractions.count))
   }
 
   /// Shows `message` as a failed transfer, for actions that never started one.
@@ -883,10 +914,10 @@ final class BrowserController {
     ObjectChanges(repository: model.repository, source: source)
   }
 
-  private static let notReady = "The connection isn't ready yet. Try again in a moment."
+  private static let notReady = "The connection isn’t ready yet. Try again in a moment."
 
   /// Listed rows among `ids`, folders included.
-  private func listedRows(for ids: Set<BrowserRow.ID>) -> [BrowserRow] {
+  func listedRows(for ids: Set<BrowserRow.ID>) -> [BrowserRow] {
     unsortedRows().filter { ids.contains($0.id) }
   }
 
@@ -896,7 +927,7 @@ final class BrowserController {
   }
 
   /// Reloads what a write changed and selects `id` when given (an item of the shown folder).
-  private func finishWrite(selecting id: BrowserRow.ID? = nil) {
+  func finishWrite(selecting id: BrowserRow.ID? = nil) {
     changeGeneration += 1
     refresh()
     if let id {
@@ -1146,7 +1177,7 @@ final class BrowserController {
       } catch {
         showFailure(
           .copy,
-          "Couldn't read the metadata of “\(ObjectChanges.name(of: object.key))”. "
+          "Couldn’t read the metadata of “\(ObjectChanges.name(of: object.key))”. "
             + AppModel.failure(for: error).message)
       }
     }

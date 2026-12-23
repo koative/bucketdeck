@@ -735,6 +735,42 @@ private let completedUpload = reply(
   #expect(await cancelled.methods() == ["POST", "PUT", "DELETE"])
 }
 
+@Test func aFileThatChangesWhileUploadingIsNeverStored() async throws {
+  let file = temporaryURL()
+  defer { try? FileManager.default.removeItem(at: file) }
+  let limit = Int(SotoS3Repository.singlePutLimit)
+  // Same size, and the edit happens after the first bytes left.
+  let edits: [@Sendable () throws -> Void] = [
+    {
+      let handle = try FileHandle(forWritingTo: file)
+      try handle.write(contentsOf: Data("new".utf8))
+      try handle.close()
+    },
+    { try Data(count: limit).write(to: file, options: .atomic) },
+    { try FileHandle(forWritingTo: file).truncate(atOffset: 100) },
+  ]
+  for size in [limit, limit * 2] {
+    for edit in edits {
+      try Data(count: size).write(to: file)
+      let transport = RecordingHTTPClient(results: [createdUpload, reply(204)])
+      let edited = OSAllocatedUnfairLock(initialState: false)
+      let failure = await failure {
+        try await upload(transport, file) { _ in
+          let isFirst = edited.withLock { edited in
+            defer { edited = true }
+            return !edited
+          }
+          if isFirst { try? edit() }
+        }
+      }
+      #expect(failure?.category == .localFile)
+      #expect(failure?.message.contains("changed while it was being uploaded") == true)
+      // The PUT never got its last bytes; an upload in parts is discarded, never completed.
+      #expect(await transport.methods() == (size == limit ? ["PUT"] : ["POST", "PUT", "DELETE"]))
+    }
+  }
+}
+
 @Test func uploadOfAMissingFileIsALocalFileFailureWithoutARequest() async throws {
   let transport = RecordingHTTPClient("")
   let missing = temporaryURL().appendingPathComponent("secret-folder/file.txt")
@@ -890,7 +926,7 @@ private let completedUpload = reply(
     profile: try profile("http://storage.example.com"), credentials: credentials, bucket: "photos", keys: keys
   )
 
-  let denied = "This connection's credentials can't change objects here."
+  let denied = "This connection’s credentials can’t change objects here."
   #expect(failures == [DeleteFailure(key: "k1000", message: denied)])
   #expect(await transport.methods() == ["POST", "POST"])
   #expect(await transport.queries().allSatisfy { $0.contains("delete") })
@@ -944,10 +980,100 @@ private let completedUpload = reply(
       profile: gateway, credentials: credentials, bucket: "photos", key: "new folder/")
   }
   #expect(write?.category == .authorization)
-  #expect(write?.message == "This connection's credentials can't change objects here.")
+  #expect(write?.message == "This connection’s credentials can’t change objects here.")
   #expect(await transport.methods() == ["PUT"])
   #expect(await transport.paths() == ["/photos/new%20folder/"])
 
   let read = await failure { try await list(RecordingHTTPClient(result: denied), gateway) }
   #expect(read?.message == "Access to this S3 operation was denied.")
+}
+
+// MARK: - Bucket setup and pending uploads
+
+@Test func createBucketNamesTheRegionExceptAmazonsDefault() async throws {
+  func body(endpoint: String, region: String) async throws -> String {
+    let transport = RecordingHTTPClient("")
+    let target = ConnectionProfile(
+      name: "Test", endpoint: try S3Endpoint(endpoint), region: region, addressingStyle: .automatic)
+    try await SotoS3Repository(httpClient: transport).createBucket(
+      profile: target, credentials: credentials, bucket: "new-photos")
+    #expect(await transport.methods() == ["PUT"])
+    let address = await (transport.hosts().first ?? "") + (transport.paths().first ?? "")
+    #expect(address.contains("new-photos"))
+    return await transport.bodies().first ?? ""
+  }
+  #expect(
+    try await body(endpoint: "https://s3.eu-central-1.amazonaws.com", region: "eu-central-1")
+      .contains("<LocationConstraint>eu-central-1</LocationConstraint>"))
+  #expect(
+    try await !body(endpoint: "https://s3.us-east-1.amazonaws.com", region: "us-east-1")
+      .contains("LocationConstraint"))
+  #expect(
+    try await body(endpoint: "https://abc.r2.cloudflarestorage.com", region: "auto")
+      .contains("<LocationConstraint>auto</LocationConstraint>"))
+}
+
+@Test func enableVersioningSendsOnlyTheStatus() async throws {
+  let transport = RecordingHTTPClient("")
+  try await SotoS3Repository(httpClient: transport).enableVersioning(
+    profile: try profile("http://storage.example.com"), credentials: credentials, bucket: "photos")
+  #expect(await transport.queries().first?.hasPrefix("versioning") == true)
+  #expect(await transport.bodies().first?.contains("<Status>Enabled</Status>") == true)
+}
+
+private func uploadsPage(_ key: String, _ id: String, next: (key: String, id: String)?) -> String {
+  """
+  <ListMultipartUploadsResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+    <Bucket>photos</Bucket><EncodingType>url</EncodingType><MaxUploads>1</MaxUploads>
+    <IsTruncated>\(next != nil)</IsTruncated>
+    \(next.map { "<NextKeyMarker>\($0.key)</NextKeyMarker><NextUploadIdMarker>\($0.id)</NextUploadIdMarker>" } ?? "")
+    <Upload><Key>\(key)</Key><UploadId>\(id)</UploadId><Initiated>2026-12-01T10:00:00.000Z</Initiated>
+    <StorageClass>STANDARD</StorageClass></Upload>
+  </ListMultipartUploadsResult>
+  """
+}
+
+@Test func pendingUploadsListEveryPageWithDecodedKeys() async throws {
+  let transport = RecordingHTTPClient(results: [
+    reply(200, uploadsPage("trip/a%20b.mov", "u1", next: ("trip/a%20b.mov", "u1"))),
+    reply(200, uploadsPage("trip/c.mov", "u2", next: nil)),
+  ])
+  let uploads = try await SotoS3Repository(httpClient: transport).listPendingUploads(
+    profile: try profile("http://storage.example.com"), credentials: credentials, bucket: "photos",
+    prefix: "trip/")
+  #expect(uploads.map(\.key) == ["trip/a b.mov", "trip/c.mov"])
+  #expect(uploads.map(\.uploadID) == ["u1", "u2"])
+  #expect(uploads.first?.started != nil)
+  #expect(await transport.queries().last?.contains("upload-id-marker=u1") == true)
+}
+
+@Test func pendingUploadListingStopsWhenAServerRepeatsItsMarker() async throws {
+  let transport = RecordingHTTPClient(uploadsPage("a.mov", "u1", next: ("a.mov", "u1")))
+  _ = await failure {
+    try await SotoS3Repository(httpClient: transport).listPendingUploads(
+      profile: try profile("http://storage.example.com"), credentials: credentials, bucket: "photos",
+      prefix: "")
+  }
+  #expect(await transport.paths().count <= 2)
+}
+
+@Test func pendingUploadSizeAddsPartsAndAbortNamesTheUpload() async throws {
+  let parts = """
+    <ListPartsResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+      <Bucket>photos</Bucket><Key>a.mov</Key><UploadId>u1</UploadId><IsTruncated>false</IsTruncated>
+      <Part><PartNumber>1</PartNumber><Size>5000</Size></Part>
+      <Part><PartNumber>2</PartNumber><Size>700</Size></Part>
+    </ListPartsResult>
+    """
+  let upload = PendingUpload(key: "a.mov", uploadID: "u1", started: nil, storageClass: nil)
+  let transport = RecordingHTTPClient(results: [reply(200, parts), reply(204)])
+  let repository = SotoS3Repository(httpClient: transport)
+  let target = try profile("http://storage.example.com")
+  #expect(
+    try await repository.pendingUploadSize(
+      profile: target, credentials: credentials, bucket: "photos", upload: upload) == 5700)
+  try await repository.abortPendingUpload(
+    profile: target, credentials: credentials, bucket: "photos", upload: upload)
+  #expect(await transport.methods() == ["GET", "DELETE"])
+  #expect(await transport.queries().last?.contains("uploadId=u1") == true)
 }

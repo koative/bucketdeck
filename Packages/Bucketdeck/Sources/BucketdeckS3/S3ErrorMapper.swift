@@ -10,7 +10,7 @@ enum S3ErrorMapper {
   private static let unreachable = "The S3 endpoint could not be reached."
   private static let generic = "The S3 request failed. Check the connection settings and service response."
   private static let denied = "Access to this S3 operation was denied."
-  private static let writeDenied = "This connection's credentials can't change objects here."
+  private static let writeDenied = "This connection’s credentials can’t change objects here."
   static let objectMissing = "This object no longer exists. Refresh the folder."
   private static let busy = "The S3 service is busy or unavailable. Try again shortly."
   private static let unsupported = "This S3 service does not support the requested operation."
@@ -42,7 +42,7 @@ enum S3ErrorMapper {
     if let httpError = error as? HTTPClientError {
       return httpError == .deadlineExceeded
         ? S3Failure(
-          category: .timeout, message: "The S3 endpoint didn't respond in time.",
+          category: .timeout, message: "The S3 endpoint didn’t respond in time.",
           technicalDetail: "SDK error: HTTPClientError")
         : S3Failure(category: .network, message: unreachable, technicalDetail: "SDK error: HTTPClientError")
     }
@@ -76,7 +76,7 @@ enum S3ErrorMapper {
           "The S3 request signature was rejected. Check the secret, region, and endpoint path."
         )
       case "RequestTimeTooSkewed", "RequestExpired":
-        (.authentication, "S3 rejected the request time. Check this Mac's date and time.")
+        (.authentication, "S3 rejected the request time. Check this Mac’s date and time.")
       case "AuthorizationHeaderMalformed", "PermanentRedirect", "IncorrectEndpoint":
         (.regionOrEndpoint, "Check the bucket, region, and endpoint address.")
       case "NoSuchKey", "NoSuchVersion":
@@ -90,10 +90,10 @@ enum S3ErrorMapper {
       case "InvalidObjectName", "KeyTooLong":
         (
           .unknown,
-          "The S3 service doesn't accept this name. Try a shorter name with fewer special characters."
+          "The S3 service doesn’t accept this name. Try a shorter name with fewer special characters."
         )
       case "NoSuchBucket":
-        (.notFound, "This bucket doesn't exist or isn't visible to these credentials.")
+        (.notFound, "This bucket doesn’t exist or isn’t visible to these credentials.")
       case "SlowDown", "ServiceUnavailable", "InternalError":
         (.service, busy)
       case "NotImplemented", "UnsupportedOperation":

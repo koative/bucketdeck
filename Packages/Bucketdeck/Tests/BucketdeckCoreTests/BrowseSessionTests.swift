@@ -72,6 +72,26 @@ private actor ScriptedRepository: S3Repository {
     async throws -> BucketVersioning
   { throw unsupported }
 
+  func createBucket(profile: ConnectionProfile, credentials: S3Credentials, bucket: String) async throws {
+    throw unsupported
+  }
+
+  func enableVersioning(profile: ConnectionProfile, credentials: S3Credentials, bucket: String) async throws {
+    throw unsupported
+  }
+
+  func listPendingUploads(
+    profile: ConnectionProfile, credentials: S3Credentials, bucket: String, prefix: String
+  ) async throws -> [PendingUpload] { throw unsupported }
+
+  func pendingUploadSize(
+    profile: ConnectionProfile, credentials: S3Credentials, bucket: String, upload: PendingUpload
+  ) async throws -> Int64 { throw unsupported }
+
+  func abortPendingUpload(
+    profile: ConnectionProfile, credentials: S3Credentials, bucket: String, upload: PendingUpload
+  ) async throws { throw unsupported }
+
   func uploadFile(
     profile: ConnectionProfile, credentials: S3Credentials, bucket: String, key: String, from source: URL,
     headers: ObjectHeaders, progress: @escaping @Sendable (Int64) -> Void
@@ -233,4 +253,24 @@ private func page(_ keys: [String], prefixes: [String] = [], next: String? = nil
 
   #expect(session.objects.map(\.key) == ["a", "b", "c"])
   #expect(session.nextToken == nil)
+}
+
+@Test @MainActor func reloadGoesAsFarAsTheFolderWasLoaded() async throws {
+  let (session, repository) = try makeSession()
+  await repository.reply(page(["1", "2"], next: "a"))
+  await session.activeTask?.value
+  session.loadNextPage()
+  await repository.reply(page(["3", "4"], next: "b"))
+  await session.activeTask?.value
+
+  let profile = ConnectionProfile(
+    name: "Local", endpoint: try S3Endpoint("http://127.0.0.1:23900"), region: "garage",
+    addressingStyle: .path)
+  session.reload(profile: profile, credentials: S3Credentials(accessKeyID: "new", secretAccessKey: "test"))
+  #expect(await repository.reply(page(["1", "3"], next: "a")) == nil)
+  #expect(session.objects.map(\.key) == ["1", "2", "3", "4"])
+  #expect(await repository.reply(page(["4", "5"], next: "b")) == "a")
+  await session.activeTask?.value
+  #expect(session.objects.map(\.key) == ["1", "3", "4", "5"])
+  #expect(session.nextToken == "b")
 }
