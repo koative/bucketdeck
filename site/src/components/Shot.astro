@@ -1,0 +1,31 @@
+---
+// A real app window. Screenshots keep the window's own transparent corners; WebP at 1x and 2x keeps that alpha.
+import { getImage } from 'astro:assets';
+interface Props {
+  src: ImageMetadata;
+  /** Shown width in CSS pixels at most. */
+  width: number;
+  alt: string;
+  /** A crop for phones, where a whole window would be too small to read. */
+  phone?: ImageMetadata;
+  phoneWidth?: number;
+  eager?: boolean;
+}
+const { src, width, alt, phone, phoneWidth = 690, eager = false } = Astro.props;
+const webp = (src: ImageMetadata, width: number) =>
+  getImage({ src, format: 'webp', width, densities: [1, 2], quality: 88 });
+const [image, crop] = await Promise.all([webp(src, width), phone && webp(phone, phoneWidth)]);
+---
+
+<picture>
+  {crop && <source media="(max-width: 734px)" srcset={crop.srcSet.attribute} width={crop.attributes.width} height={crop.attributes.height} />}
+  <img
+    src={image.src}
+    srcset={image.srcSet.attribute}
+    width={image.attributes.width}
+    height={image.attributes.height}
+    alt={alt}
+    loading={eager ? 'eager' : 'lazy'}
+    fetchpriority={eager ? 'high' : undefined}
+  />
+</picture>

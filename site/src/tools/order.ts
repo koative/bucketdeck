@@ -1,0 +1,35 @@
+/** What the shop says about a checkout. */
+export type Order = { state: 'ready'; key: string; name: string } | { state: 'waiting' | 'missing' | 'refunded' | 'problem' };
+
+const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/** Asks the shop for a checkout's license. While the payment is being confirmed it asks every 3 seconds, for 2 minutes. */
+export async function readOrder(
+  shop: string,
+  checkout: string,
+  onWaiting: () => void,
+  ask: (url: string, init: RequestInit) => Promise<Response> = fetch,
+  wait = pause,
+): Promise<Order> {
+  const url = `${shop}/license?checkout=${encodeURIComponent(checkout)}`;
+  const end = Date.now() + 120_000;
+  try {
+    while (Date.now() < end) {
+      const answer = await ask(url, { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
+      if (answer.status === 404) return { state: 'missing' };
+      if (answer.status === 410) return { state: 'refunded' };
+      if (answer.status === 200) {
+        const { key, name } = await answer.json();
+        // The key becomes a link, so only the shape the app accepts gets through.
+        if (!/^BUCKETDECK-[\w-]+\.[\w-]+$/.test(key)) return { state: 'problem' };
+        return { state: 'ready', key, name: typeof name === 'string' ? name.trim() : '' };
+      }
+      if (answer.status !== 202) return { state: 'problem' };
+      onWaiting();
+      await wait(3000);
+    }
+    return { state: 'waiting' };
+  } catch {
+    return { state: 'problem' };
+  }
+}

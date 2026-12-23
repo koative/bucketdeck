@@ -1,0 +1,49 @@
+---
+import { ArrowRight } from '@lucide/astro';
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { dmg, site } from '../data/links';
+import { breadcrumbs } from '../data/structured';
+import { tools } from '../data/tools';
+
+const data = [
+  breadcrumbs([{ name: 'Tools', path: '/tools/' }]),
+  {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    itemListElement: tools.map(({ path, name }, index) => ({ '@type': 'ListItem', position: index + 1, name, url: new URL(path, site).href })),
+  },
+];
+---
+
+<Layout
+  title="Free S3 Tools: URL Converter, Policies, CORS, ETags and Costs"
+  description="Seven free tools for Amazon S3 and compatible storage: convert addresses, inspect presigned URLs, write policies, CORS and lifecycle rules, check ETags and compare costs."
+  data={data}
+>
+  <Header />
+  <main id="main">
+    <div class="page-head on-blue">
+      <h1>Small tools for S3’s sharp edges.</h1>
+      <p class="lede">
+        They run in your browser. What you type or drop on them isn’t sent anywhere, and there’s nothing to sign up for.
+      </p>
+    </div>
+    <section class="section on-pale" aria-label="Tools">
+      <ul class="tool-list">
+        {tools.map(({ path, name, text }) => (
+          <li><a href={path}><strong>{name}</strong><span>{text}</span><ArrowRight size={28} stroke-width={2.2} /></a></li>
+        ))}
+      </ul>
+    </section>
+    <section class="section on-deep" aria-labelledby="app-title">
+      <div class="section-head" style="margin-bottom: 0">
+        <h2 id="app-title">We made these while making an app.</h2>
+        <p class="lede">Bucketdeck is a free, native S3 browser for the Mac: thumbnails, versions, links that expire, and no server between you and your files.</p>
+        <div class="actions"><a class="button" href={dmg}>Download for macOS</a><a href="/">See what it does</a></div>
+      </div>
+    </section>
+  </main>
+  <Footer />
+</Layout>

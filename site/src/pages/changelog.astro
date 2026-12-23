@@ -1,0 +1,31 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { breadcrumbs } from '../data/structured';
+import { releaseNotes } from '../data/notes';
+
+const notes = await releaseNotes();
+---
+
+<Layout title="Bucketdeck Changelog" description="What changed in each version of Bucketdeck, the native S3 browser for Mac." data={[breadcrumbs([{ name: 'Changelog', path: '/changelog/' }])]}>
+  <Header />
+  <main id="main" class="on-paper">
+    <div class="page-head on-blue">
+      <h1>What’s new.</h1>
+      <p class="lede">Every version of Bucketdeck, newest first. <a href="/changelog.xml">Follow the feed</a>.</p>
+    </div>
+    <div class="doc changelog">
+      {notes.map(({ version, html, date }) => (
+        <section id={version} aria-labelledby={`${version}-title`}>
+          <h2 id={`${version}-title`}>
+            {version.slice(1)}
+            {date && <time datetime={date}>{new Date(date).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })}</time>}
+          </h2>
+          <div class="notes" set:html={html} />
+        </section>
+      ))}
+    </div>
+  </main>
+  <Footer />
+</Layout>

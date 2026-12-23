@@ -1,0 +1,96 @@
+---
+import Code from '../components/Code.astro';
+import ToolPage from '../components/ToolPage.astro';
+import { policy } from '../tools/policy';
+
+const text = JSON.stringify(policy({ purpose: 'read', bucket: 'my-bucket', prefix: '', deletes: false, versions: false }), null, 2);
+const command = 'aws iam put-user-policy --user-name my-bucket-reader --policy-name my-bucket-read \\\n  --policy-document file://policy.json';
+const purposes = [
+  ['read', 'A key that can only read', 'IAM policy for a user or role'],
+  ['write', 'A key that can read and write', 'IAM policy for a user or role'],
+  ['public', 'Anyone can open the files', 'Bucket policy'],
+  ['https', 'Refuse plain HTTP', 'Bucket policy'],
+];
+---
+
+<ToolPage
+  title="S3 Policy Generator: Read-Only, Read-Write and Public Bucket Policies"
+  description="Make an IAM policy for a key that reaches one bucket or folder, or a bucket policy for public files or HTTPS only. Get the JSON and the AWS CLI command, with nothing extra in them."
+  heading="A key for one bucket. Nothing else."
+  lede="Choose what it’s for and name the bucket. You get the policy and the command that attaches it."
+  faq={[
+    { q: 'What’s the difference between a bucket policy and an IAM policy?', a: 'A bucket policy is attached to the bucket and says who may use it, so it has a Principal. An IAM policy is attached to a user or a role and says what they may do. For a key of your own, use an IAM policy.' },
+    { q: 'Why does ListBucket need its own statement?', a: 'Listing is something you do to a bucket, so its resource is the bucket’s ARN. Reading and writing are done to objects, so theirs ends in /*. Swapping the two is the most common reason a policy looks right and gives Access Denied.' },
+    { q: 'My public bucket policy is refused. Why?', a: 'New buckets come with Block Public Access turned on, and it rejects any policy that makes files public. Turn it off for that bucket first, and only if everything the policy covers may be seen by anyone.' },
+    { q: 'Do these work with MinIO, Wasabi and other services?', a: 'MinIO and Wasabi read the same policy language, including arn:aws:s3 names. Cloudflare R2 doesn’t: there you limit an API token to buckets when you create it. Backblaze B2 and DigitalOcean Spaces have their own settings on the key.' },
+  ]}
+  app={{ title: 'Then connect with it, read-only.', text: 'Bucketdeck opens a bucket even if the key can’t list the others, and hides every change until you turn on Allow changes for that connection. The key stays in your Mac’s Keychain.' }}
+>
+  <form class="tool" slot="tool" id="policy-form">
+    <fieldset>
+      <legend>What is it for?</legend>
+      <div class="choices two">
+        {purposes.map(([value, name, note], index) => (
+          <label><input type="radio" name="purpose" value={value} checked={index === 0} /><span>{name}<small>{note}</small></span></label>
+        ))}
+      </div>
+    </fieldset>
+    <div class="fields">
+      <div class="field">
+        <label for="bucket">Bucket</label>
+        <input class="code" id="bucket" name="bucket" value="my-bucket" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="problem" />
+        <p class="problem" id="problem" role="status"></p>
+      </div>
+      <div class="field" id="prefix-field">
+        <label for="prefix">Folder, if not the whole bucket</label>
+        <input class="code" id="prefix" name="prefix" placeholder="photos/press" autocomplete="off" autocapitalize="off" spellcheck="false" />
+      </div>
+      <div class="field wide" id="extras">
+        <label class="check" id="deletes-field" hidden><input type="checkbox" name="deletes" /><span>It may delete files</span></label>
+        <label class="check"><input type="checkbox" name="versions" /><span>It may see earlier versions of files</span></label>
+      </div>
+    </div>
+    <Code id="json" title="policy.json" text={text} />
+    <Code id="command" title="Attach it with the AWS CLI" text={command} />
+  </form>
+
+  <h2>What each policy allows</h2>
+  <ul>
+    <li><strong>Read only</strong> lists the bucket and downloads files. If you name a folder, listing and downloading stop at its edge.</li>
+    <li><strong>Read and write</strong> adds uploads, including large ones sent in parts and cleaning up after them. An upload can replace a file, so it can still lose data unless the bucket keeps versions. Deleting is off until you tick it.</li>
+    <li><strong>Public</strong> lets anyone download a file whose address they know. It doesn’t let them list the bucket.</li>
+    <li><strong>HTTPS only</strong> denies every request that isn’t encrypted, for everyone, your own keys included. A Deny always wins over an Allow.</li>
+  </ul>
+  <p>
+    Every policy here names one bucket. If you have to write <code>"Resource": "*"</code>, ask which bucket the key is for
+    and make one policy for each.
+  </p>
+</ToolPage>
+
+<script>
+  import { bucketProblem, folderPrefix } from '../tools/names';
+  import { field, put } from '../tools/page';
+  import { isBucketPolicy, policy, type Purpose } from '../tools/policy';
+
+  const form = field<HTMLFormElement>('policy-form');
+  function update() {
+    const data = new FormData(form);
+    const purpose = data.get('purpose') as Purpose;
+    const typed = String(data.get('bucket')).trim();
+    const problem = bucketProblem(typed);
+    field('bucket').setAttribute('aria-invalid', String(!!problem));
+    put('problem', problem);
+    const bucket = typed || 'my-bucket';
+    field('prefix-field').hidden = purpose === 'https';
+    field('extras').hidden = isBucketPolicy(purpose);
+    field('deletes-field').hidden = purpose !== 'write';
+    field('json').textContent = JSON.stringify(
+      policy({ purpose, bucket, prefix: folderPrefix(String(data.get('prefix'))), deletes: data.has('deletes'), versions: data.has('versions') }), null, 2);
+    field('command').textContent = isBucketPolicy(purpose)
+      ? `aws s3api put-bucket-policy --bucket ${bucket} --policy file://policy.json`
+      : `aws iam put-user-policy --user-name ${bucket}-${purpose === 'read' ? 'reader' : 'writer'} --policy-name ${bucket}-${purpose} \\\n  --policy-document file://policy.json`;
+  }
+  form.addEventListener('input', update);
+  form.addEventListener('submit', (event) => event.preventDefault());
+  update();
+</script>
