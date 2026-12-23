@@ -20,7 +20,7 @@ import copyShot from '../assets/pro-copy.png';
 import backupsShot from '../assets/pro-backups.png';
 import { dmg, docs, repo, site } from '../data/links';
 import { appStoreURL } from '../data/mobile';
-import { price, trialDays } from '../data/pro';
+import { checkoutURL, price, trialDays } from '../data/pro';
 import { releases } from '../data/releases';
 import { faqPage } from '../data/structured';
 import { tools } from '../data/tools';
@@ -181,7 +181,7 @@ const data = [
     license: 'https://www.gnu.org/licenses/gpl-3.0.html',
     offers: [
       { '@type': 'Offer', name: 'Bucketdeck', price: '0', priceCurrency: 'USD' },
-      { '@type': 'Offer', name: 'Bucketdeck Pro', price: String(price), priceCurrency: 'USD', url: new URL('/pro/', site).href },
+      ...(checkoutURL ? [{ '@type': 'Offer', name: 'Bucketdeck Pro', price: String(price), priceCurrency: 'USD', url: new URL('/pro/', site).href }] : []),
     ],
     publisher: { '@type': 'Organization', '@id': 'https://koative.com/#org', name: 'koative', url: 'https://koative.com/' },
   },
@@ -191,7 +191,7 @@ const data = [
 
 <Layout
   title="Bucketdeck: Free, Native S3 Browser for Mac"
-  description="A free, open-source S3 browser for Mac. Browse, preview, share and restore files in Amazon S3, Cloudflare R2, MinIO and other S3-compatible storage, read-only until you allow changes."
+  description="A free, open-source S3 browser for Mac. Browse, preview, share and restore files in Amazon S3, Cloudflare R2, MinIO and other S3-compatible storage."
   data={data}
 >
   <Header />

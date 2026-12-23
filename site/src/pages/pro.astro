@@ -12,7 +12,7 @@ import copyShot from '../assets/pro-copy.png';
 import backupsShot from '../assets/pro-backups.png';
 import { docs, site } from '../data/links';
 import { amazonRegions } from '../data/prices';
-import { price, supportEmail, trialDays } from '../data/pro';
+import { checkoutURL, price, supportEmail, trialDays } from '../data/pro';
 import { breadcrumbs, faqPage } from '../data/structured';
 
 const features = [
@@ -112,7 +112,8 @@ const faq = [
 ];
 
 const data = [
-  {
+  // Search engines get the price once Pro can be bought.
+  ...(checkoutURL ? [{
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: 'Bucketdeck Pro',
@@ -120,7 +121,7 @@ const data = [
     image: new URL('/og/pro.png', site).href,
     brand: { '@type': 'Brand', name: 'Bucketdeck' },
     offers: { '@type': 'Offer', price: String(price), priceCurrency: 'USD', url: new URL('/pro/', site).href },
-  },
+  }] : []),
   breadcrumbs([{ name: 'Pro', path: '/pro/' }]),
   faqPage(faq),
 ];
