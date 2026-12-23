@@ -29,8 +29,10 @@ The project disables signing for ordinary local and CI builds. The release scrip
 
 ## Prepare a release
 
+The official app includes Bucketdeck Pro, whose code is in the private `koative/bucketdeck-pro` repository. Clone it into `Pro/` and pull its newest `main` first; the release script stops without it.
+
 1. Set the new `MARKETING_VERSION` and a higher `CURRENT_PROJECT_VERSION` (build number) in `project.yml`, regenerate `Bucketdeck.xcodeproj` with `xcodegen generate --spec project.yml`, and rename `docs/releases/unreleased.md` to `docs/releases/vVERSION.md`, adding the version heading and install section used by earlier notes.
-2. Run the format check, app tests, and package tests shown in the main README. Make sure `Packages/Bucketdeck/Package.resolved` is committed; the release archive refuses to re-resolve packages, so it builds exactly those versions. If packages changed, run `scripts/generate-credits.py` and commit `App/Resources/Credits.html`: it carries their licenses and notices into the About window, and the release script refuses a stale one. Commit and push a clean `main` branch and wait for CI to pass.
+2. Run the format check, app tests, and package tests shown in the main README. Run `Pro/scripts/check.sh` too: CI builds the app without Pro. Make sure `Packages/Bucketdeck/Package.resolved` is committed; the release archive refuses to re-resolve packages, so it builds exactly those versions. If packages changed, run `scripts/generate-credits.py` and commit `App/Resources/Credits.html`: it carries their licenses and notices into the About window, and the release script refuses a stale one. Commit and push a clean `main` branch and wait for CI to pass.
 3. Build and notarize the DMG:
 
    ```sh
@@ -47,6 +49,8 @@ The project disables signing for ordinary local and CI builds. The release scrip
    VERSION=0.2.0
    git tag -a "v$VERSION" -m "Bucketdeck v$VERSION"
    git push origin "v$VERSION"
+   git -C Pro tag -a "v$VERSION" -m "Bucketdeck v$VERSION"
+   git -C Pro push origin "v$VERSION"
    gh release create "v$VERSION" \
      "dist/v$VERSION/Bucketdeck-macOS.dmg" \
      "dist/v$VERSION/Bucketdeck-macOS.dmg.sha256" \
