@@ -32,7 +32,7 @@ struct BackupVerifyView: View {
       if source == nil {
         if let sourceFailure {
           ContentUnavailableView {
-            Label("Couldn't connect", systemImage: "externaldrive.badge.xmark")
+            Label("Couldn’t connect", systemImage: "externaldrive.badge.xmark")
           } description: {
             Text(sourceFailure.message)
           } actions: {
@@ -67,8 +67,10 @@ struct BackupVerifyView: View {
       isDropTargeted = $0 && !isRunning
     }
     .navigationTitle("Compare with Local Folder")
-    .navigationSubtitle(location.displayString)
+    .toolbar(removing: verification == nil ? nil : .title)
+    .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
     .toolbar {
+      ToolbarSpacer(.flexible)
       ToolbarItem(placement: .primaryAction) {
         Button("Export CSV…", systemImage: "square.and.arrow.up") { exportCSV() }
           .help("Export all results as a CSV file (⇧⌘E)")
@@ -107,40 +109,51 @@ struct BackupVerifyView: View {
   /// Before the first run: both sides of the comparison, with Compare as the one primary action.
   private var setup: some View {
     VStack(spacing: 20) {
-      HStack(spacing: 12) {
-        GroupBox("On this Mac") {
-          VStack(spacing: 12) {
-            folderSummary(
-              systemImage: "folder",
-              name: localFolder?.lastPathComponent ?? "No folder chosen",
-              detail: localFolder?.path(percentEncoded: false)
-                ?? "Choose the local copy of this folder, or drop it on this window.",
-              isPlaceholder: localFolder == nil
-            )
-            chooseFolderButton(localFolder == nil ? "Choose Folder…" : "Change Folder…")
-          }
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .padding(8)
+      HStack(spacing: 14) {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        VStack(spacing: 6) {
+          Image(nsImage: NSWorkspace.shared.icon(forFile: localFolder?.path ?? NSHomeDirectory()))
+            .resizable()
+            .frame(width: 56, height: 56)
+            .opacity(localFolder == nil ? 0.5 : 1)
+            .accessibilityHidden(true)
+          Text(localFolder?.lastPathComponent ?? "No folder chosen").font(.title3.weight(.semibold))
+          Text(
+            localFolder?.path(percentEncoded: false)
+              ?? "Choose the local copy of this folder, or drop it on this window."
+          )
+          .foregroundStyle(.secondary)
+          .multilineTextAlignment(.center)
+          .lineLimit(2)
+          .truncationMode(.middle)
+          Spacer(minLength: 4)
+          chooseFolderButton(localFolder == nil ? "Choose Folder…" : "Change Folder…")
+            .buttonStyle(.glass)
         }
+        .padding(18)
+        .frame(maxWidth: .infinity)
+        .frame(height: 210)
+        .background(.quinary, in: shape)
         Image(systemName: "arrow.left.arrow.right")
           .font(.title2)
           .foregroundStyle(.secondary)
           .accessibilityHidden(true)
-        GroupBox("In S3") {
-          folderSummary(
-            systemImage: "externaldrive.connected.to.line.below",
-            name: location.prefix.split(separator: "/").last.map(String.init) ?? location.bucket,
-            detail: location.displayString,
-            isPlaceholder: false
-          )
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .padding(8)
+        VStack(alignment: .leading, spacing: 4) {
+          Spacer(minLength: 0)
+          Text(location.displayName).font(.title.weight(.bold)).lineLimit(1).truncationMode(.middle)
+          Text(location.displayString).lineLimit(2).truncationMode(.middle)
         }
+        .foregroundStyle(.white)
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: 210)
+        .background { BucketCover(location.bucket) }
+        .clipShape(shape)
+        .help(location.displayString)
       }
-      .fixedSize(horizontal: false, vertical: true)
       Button("Compare", action: start)
         .buttonStyle(.glassProminent)
-        .controlSize(.large)
+        .controlSize(.extraLarge)
         .keyboardShortcut(.defaultAction)
         .disabled(localFolder == nil)
       Text("Files are matched by path and compared by size and checksum. Nothing is changed on either side.")
@@ -148,32 +161,8 @@ struct BackupVerifyView: View {
         .foregroundStyle(.secondary)
         .multilineTextAlignment(.center)
     }
-    .frame(maxWidth: 620)
+    .frame(maxWidth: 680)
     .padding(32)
-  }
-
-  private func folderSummary(systemImage: String, name: String, detail: String, isPlaceholder: Bool)
-    -> some View
-  {
-    VStack(spacing: 4) {
-      Image(systemName: systemImage)
-        .font(.largeTitle)
-        .foregroundStyle(.secondary)
-        .padding(.bottom, 4)
-        .accessibilityHidden(true)
-      Text(name)
-        .font(.headline)
-        .foregroundStyle(isPlaceholder ? .secondary : .primary)
-        .lineLimit(1)
-        .truncationMode(.middle)
-      Text(detail)
-        .font(.callout)
-        .foregroundStyle(.secondary)
-        .multilineTextAlignment(.center)
-        .lineLimit(2)
-        .truncationMode(.middle)
-        .help(detail)
-    }
   }
 
   private func chooseFolderButton(_ title: String) -> some View {
@@ -188,7 +177,6 @@ struct BackupVerifyView: View {
   private func session(_ verification: BackupVerification) -> some View {
     VStack(spacing: 0) {
       header(verification)
-      Divider()
       if let failure = verification.failure {
         banner(failure.message, action: "Try Again", perform: start)
       }
@@ -223,39 +211,30 @@ struct BackupVerifyView: View {
 
   /// Both sides on one line, so the results never lose what was compared with what.
   private func header(_ verification: BackupVerification) -> some View {
-    HStack(spacing: 8) {
-      place(verification.localFolder.path(percentEncoded: false), systemImage: "folder")
-      Image(systemName: "arrow.left.arrow.right")
-        .foregroundStyle(.secondary)
-        .accessibilityLabel("compared with")
-      place(location.displayString, systemImage: "externaldrive.connected.to.line.below")
-      Spacer(minLength: 12)
-      chooseFolderButton("Choose Folder…")
-      if verification.isRunning {
-        Button("Cancel") {
-          cancelled = true
-          verification.cancel()
-        }
-        .keyboardShortcut(.cancelAction)
-      } else if let sync, sync.isRunning {
-        Button("Cancel") { sync.cancel() }
+    CoverHeader(
+      hue: BucketHue(location.bucket), symbol: "arrow.left.arrow.right", title: location.displayName,
+      subtitle:
+        "Compared with \((verification.localFolder.path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath)"
+    ) {
+      HStack {
+        chooseFolderButton("Choose Folder…")
+        if verification.isRunning {
+          Button("Cancel") {
+            cancelled = true
+            verification.cancel()
+          }
           .keyboardShortcut(.cancelAction)
-      } else {
-        Button("Compare Again", action: start)
-          .keyboardShortcut(.defaultAction)
+        } else if let sync, sync.isRunning {
+          Button("Cancel") { sync.cancel() }
+            .keyboardShortcut(.cancelAction)
+        } else {
+          Button("Compare Again", action: start)
+            .keyboardShortcut(.defaultAction)
+        }
       }
+      .buttonStyle(.glass)
+      .controlSize(.large)
     }
-    .padding(.horizontal, 16)
-    .padding(.vertical, 10)
-  }
-
-  private func place(_ path: String, systemImage: String) -> some View {
-    Label {
-      Text(path).lineLimit(1).truncationMode(.middle)
-    } icon: {
-      Image(systemName: systemImage).foregroundStyle(.secondary)
-    }
-    .help(path)
   }
 
   private func summary(_ verification: BackupVerification) -> some View {
@@ -292,7 +271,7 @@ struct BackupVerifyView: View {
                 Image(systemName: status.symbol).foregroundStyle(status.color)
               }
             }
-            .toggleStyle(.button)
+            .toggleStyle(ChipToggleStyle())
             .help("\(status.explanation) Click to show or hide these files.")
           }
         }
@@ -346,12 +325,12 @@ struct BackupVerifyView: View {
     let (headline, symbol, color): (String, String, Color) =
       if mismatched > 0 {
         (
-          mismatched == 1 ? "1 file doesn't match S3" : "\(countLabel(mismatched, "file")) don't match S3",
+          mismatched == 1 ? "1 file doesn’t match S3" : "\(countLabel(mismatched, "file")) don’t match S3",
           "xmark.circle.fill", .red
         )
       } else if unproven > 0 {
         (
-          "No differences found, but \(countLabel(unproven, "file")) couldn't be verified",
+          "No differences found, but \(countLabel(unproven, "file")) couldn’t be verified",
           "questionmark.circle.fill", .orange
         )
       } else if counts[.identical] == nil {
@@ -586,7 +565,7 @@ struct BackupVerifyView: View {
     do {
       try Data(verification.csv().utf8).write(to: url, options: .atomic)
     } catch {
-      exportFailure = "The CSV file couldn't be saved. Choose another location and try again."
+      exportFailure = "The CSV file couldn’t be saved. Choose another location and try again."
     }
   }
 
@@ -647,12 +626,12 @@ extension BackupVerification.Status {
     case .identical: "The file on this Mac has the same size and checksum as the S3 object."
     case .different:
       "Same size, but the checksum differs. Objects stored with SSE-KMS or SSE-C always show as different, "
-        + "because their ETags aren't checksums."
+        + "because their ETags aren’t checksums."
     case .sizeMismatch: "The file on this Mac and the S3 object have different sizes."
     case .missingInS3: "The file is on this Mac but not in S3."
     case .onlyInS3: "The object is in S3 but not on this Mac."
-    case .unverified: "The sizes match, but a multipart or encrypted ETag can't prove the content."
-    case .unreadable: "The file on this Mac couldn't be opened, so it wasn't compared."
+    case .unverified: "The sizes match, but a multipart or encrypted ETag can’t prove the content."
+    case .unreadable: "The file or its folder on this Mac couldn’t be opened, so it wasn’t compared."
     }
   }
 
@@ -660,10 +639,11 @@ extension BackupVerification.Status {
   fileprivate var caveat: String? {
     switch self {
     case .different:
-      "Different can also mean the object is stored with SSE-KMS or SSE-C, whose ETags aren't checksums."
+      "Different can also mean the object is stored with SSE-KMS or SSE-C, whose ETags aren’t checksums."
     case .unverified:
-      "Unverified files have matching sizes, but a multipart or encrypted ETag can't prove their content."
-    case .unreadable: "Unreadable files couldn't be opened on this Mac, so they weren't compared."
+      "Unverified files have matching sizes, but a multipart or encrypted ETag can’t prove their content."
+    case .unreadable:
+      "Unreadable files and folders couldn’t be opened on this Mac, so they weren’t compared."
     default: nil
     }
   }
@@ -697,10 +677,10 @@ private struct SyncRequest {
       case (.toS3, .enabled):
         sentences.append("S3 keeps the previous version of each replaced file.")
       case (.toS3, nil):
-        sentences.append("Replaced files in S3 can't be recovered unless this bucket keeps old versions.")
+        sentences.append("Replaced files in S3 can’t be recovered unless this bucket keeps old versions.")
       case (.toS3, _):
         sentences.append(
-          "Replaced files in S3 can't be recovered because this bucket doesn't keep old versions.")
+          "Replaced files in S3 can’t be recovered because this bucket doesn’t keep old versions.")
       }
     }
     let kept = plan.targetOnly
@@ -726,5 +706,24 @@ private struct SyncRequest {
     guard let last = present.last else { return nil }
     return present.map { "\($0.0.formatted()) \($0.1)" }.formatted(.list(type: .and))
       + " " + (last.0 == 1 ? noun : noun + "s")
+  }
+}
+
+/// A filled capsule while on; the system's accent fill would swallow the status colours.
+private struct ChipToggleStyle: ToggleStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    Button {
+      configuration.isOn.toggle()
+    } label: {
+      configuration.label
+        .foregroundStyle(configuration.isOn ? .primary : .secondary)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(configuration.isOn ? AnyShapeStyle(.fill.secondary) : AnyShapeStyle(.clear), in: .capsule)
+        .overlay { Capsule().strokeBorder(.separator) }
+        .contentShape(.capsule)
+    }
+    .buttonStyle(.plain)
+    .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
   }
 }

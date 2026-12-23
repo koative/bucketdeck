@@ -362,6 +362,31 @@ func expiringCredentialsResolveAgainOnRefresh(expiresIn: TimeInterval, resolutio
 }
 
 @MainActor
+@Test func linksFindTheConnectionThatListedTheBucketBefore() async throws {
+  let directory = scratchDirectory()
+  defer { try? FileManager.default.removeItem(at: directory) }
+  let defaults = scratchDefaults()
+  let first = try garageProfile("First")
+  let model = await makeModel(
+    in: directory, repository: StubRepository(buckets: ["first-bucket"]), defaults: defaults)
+  try await model.save(first, credentials: testCredentials)
+  try await waitUntil { !model.isConnecting }
+
+  let second = try garageProfile("Second")
+  let relaunched = await makeModel(
+    in: directory, repository: StubRepository(buckets: ["second-bucket"]), defaults: defaults)
+  try await relaunched.save(second, credentials: testCredentials)
+  try await waitUntil { !relaunched.isConnecting }
+
+  #expect(relaunched.selectedProfileID == second.id)
+  #expect(relaunched.isKnownBucket("first-bucket"))
+  #expect(relaunched.profile(forBucket: "first-bucket")?.id == first.id)
+
+  try await relaunched.delete(first)
+  #expect(!relaunched.isKnownBucket("first-bucket"))
+}
+
+@MainActor
 @Test func openingInAnUnpinnedProfileListsItsBuckets() async throws {
   let directory = scratchDirectory()
   defer { try? FileManager.default.removeItem(at: directory) }

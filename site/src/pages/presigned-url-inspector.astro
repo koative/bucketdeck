@@ -1,0 +1,113 @@
+---
+import ToolPage from '../components/ToolPage.astro';
+const rows = [
+  ['signed-at', 'Signed'], ['expires-at', 'Expires'], ['lifetime', 'Valid for'], ['operation', 'Made for'], ['object', 'File'], ['region', 'Region and service'],
+  ['key-id', 'Access key ID'], ['key-kind', 'Key type'], ['headers', 'Signed headers'], ['overrides', 'Response headers it sets'], ['version', 'Signature format'],
+];
+---
+
+<ToolPage
+  title="Presigned URL Inspector: When Does an S3 Link Expire?"
+  description="Paste a presigned S3 URL to see when it expires, which access key and region signed it, and which headers it needs. Nothing leaves your browser."
+  heading="When does this link stop working?"
+  lede="Paste a presigned S3 URL. You’ll see its expiry, the key and region that signed it, and what the person opening it has to send."
+  faq={[
+    { q: 'How long can a presigned URL last?', a: 'Seven days at most with Signature Version 4. Links made in the Amazon S3 console last between one minute and 12 hours. A link signed with a role or another temporary session ends with that session, whatever its own date says.' },
+    { q: 'Can I extend a presigned URL?', a: 'No. The expiry is part of what was signed, so changing it breaks the signature. Sign a new link.' },
+    { q: 'Can I cancel one before it expires?', a: 'Not one by one. Deactivate the access key that signed it, take away that key’s permission to read the file, or move the file. The first two end every other link made with the key as well.' },
+    { q: 'Does a download stop when the link expires?', a: 'Amazon S3 checks the date when the download starts, so one that’s already running finishes. If the connection drops and has to start again after the expiry, it fails.' },
+  ]}
+  app={{ title: 'Make links that say when they end.', text: 'In Bucketdeck, select a file, choose how long the link should work, from 15 minutes to 7 days, and copy it or show its QR code. It’s signed on your Mac and it’s in the free app.' }}
+>
+  <form class="tool" slot="tool" id="inspector">
+    <div class="field">
+      <label for="link">Presigned URL</label>
+      <textarea id="link" rows="5" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://my-bucket.s3.eu-central-1.amazonaws.com/photo.jpg?X-Amz-Algorithm=…"></textarea>
+      <p class="problem" id="problem" role="status"></p>
+      <p><button class="button small quiet" type="button" id="example">Fill in an example</button></p>
+      <noscript><p>This tool needs JavaScript. The expiry is also in the link itself: add X-Amz-Expires, in seconds, to X-Amz-Date.</p></noscript>
+    </div>
+    <div class="result" id="findings" hidden>
+      <p class="verdict" id="verdict"><span id="verdict-text"></span><small id="verdict-detail"></small></p>
+      <ul class="notes-list" id="problems"></ul>
+      <dl class="values">
+        {rows.map(([id, name]) => <div data-row><dt>{name}</dt><dd id={id}></dd></div>)}
+      </dl>
+    </div>
+  </form>
+
+  <h2>What’s in a presigned URL</h2>
+  <p>
+    Whoever has the link can do the one thing it was made for, until it expires, without an account. Everything about that
+    permission is in the link:
+  </p>
+  <table>
+    <tbody>
+      <tr><th scope="row"><code>X-Amz-Date</code></th><td>When it was signed, in UTC.</td></tr>
+      <tr><th scope="row"><code>X-Amz-Expires</code></th><td>How many seconds it works from then, 604,800 at most.</td></tr>
+      <tr><th scope="row"><code>X-Amz-Credential</code></th><td>The access key ID, the day, the region and the service. The ID isn’t a secret; the secret key never leaves the signer.</td></tr>
+      <tr><th scope="row"><code>X-Amz-SignedHeaders</code></th><td>Headers that must arrive exactly as they were signed. <code>host</code> alone means any browser can open it.</td></tr>
+      <tr><th scope="row"><code>X-Amz-Signature</code></th><td>The proof. Treat a link that hasn’t expired like a password: this page reads it and never shows this part.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>If the link fails</h2>
+  <ul>
+    <li><strong>Request has expired.</strong> It’s past its date, or the clock of the computer that signed it is wrong.</li>
+    <li><strong>SignatureDoesNotMatch.</strong> Something changed after signing: a chat app cut the link off, a proxy changed the host, or the request misses a signed header.</li>
+    <li><strong>AccessDenied before the expiry.</strong> The key that signed it can’t read this file any more, or never could. S3 doesn’t check that when the link is made.</li>
+    <li><strong>InvalidToken or ExpiredToken.</strong> The session behind a temporary key has ended.</li>
+  </ul>
+</ToolPage>
+
+<script>
+  import { readAddress } from '../tools/address';
+  import { field, put } from '../tools/page';
+  import { duration, readPresigned, type Presigned } from '../tools/presigned';
+
+  const link = field<HTMLTextAreaElement>('link');
+  const verdict = field('verdict');
+  const when = (date: Date) => `${date.toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'long' })}`;
+  let shown: Presigned | undefined;
+
+  function count() {
+    if (!shown) return;
+    const left = (shown.expiresAt.getTime() - Date.now()) / 1000;
+    const alive = left > 0;
+    verdict.className = `verdict ${alive ? 'good' : 'bad'}`;
+    put('verdict-text', alive ? `Works for another ${duration(left)}.` : `Expired ${duration(left)} ago.`);
+    put('verdict-detail', alive && shown.temporary ? 'Unless the session that signed it ends sooner.' : when(shown.expiresAt));
+  }
+
+  function update() {
+    const read = readPresigned(link.value);
+    shown = typeof read === 'string' ? undefined : read;
+    link.setAttribute('aria-invalid', String(read !== '' && !shown));
+    put('problem', typeof read === 'string' ? read : undefined);
+    field('findings').hidden = !shown;
+    if (!shown) return;
+    const address = readAddress(link.value);
+    put('object', typeof address === 'string' ? undefined : `${address.key || 'The bucket itself'} in ${address.bucket}${shown.versionId ? `, version ${shown.versionId}` : ''}`);
+    put('signed-at', shown.signedAt && when(shown.signedAt));
+    put('expires-at', when(shown.expiresAt));
+    put('lifetime', shown.lifetime === undefined ? undefined : duration(shown.lifetime));
+    put('operation', shown.operation);
+    put('region', [shown.region, shown.service].filter(Boolean).join(', '));
+    put('key-id', shown.accessKeyId);
+    put('key-kind', shown.temporary ? 'Temporary, from a role or session' : shown.accessKeyId.startsWith('AKIA') ? 'Long-term, from an IAM user' : undefined);
+    put('headers', shown.signedHeaders.join(', '));
+    put('overrides', shown.overrides.map(([name, value]) => `${name}: ${value}`).join('; '));
+    put('version', shown.version);
+    field('problems').replaceChildren(...shown.problems.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+    count();
+  }
+  link.addEventListener('input', update);
+  field('example').addEventListener('click', () => {
+    // Amazon's documentation key, and a signature that signs nothing.
+    const now = new Date(Date.now() - 600_000).toISOString().replace(/[-:]|\.\d+/g, '');
+    link.value = `https://my-bucket.s3.eu-central-1.amazonaws.com/photos/lake.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F${now.slice(0, 8)}%2Feu-central-1%2Fs3%2Faws4_request&X-Amz-Date=${now}&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=${'0'.repeat(64)}&response-content-disposition=attachment&x-id=GetObject`;
+    update();
+  });
+  setInterval(count, 1000);
+  update();
+</script>

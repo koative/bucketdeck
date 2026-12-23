@@ -1,0 +1,121 @@
+---
+import Code from '../components/Code.astro';
+import ToolPage from '../components/ToolPage.astro';
+import { lifecycle, storageClasses } from '../tools/lifecycle';
+
+const text = JSON.stringify(lifecycle({ prefix: '', abortDays: 7, versionDays: 30, moveClass: 'GLACIER_IR' }), null, 2);
+const actions = [
+  { id: 'abort', title: 'Remove uploads that never finished', after: 'after', days: 7, on: true },
+  { id: 'versions', title: 'Delete earlier versions', after: 'once replaced for', days: 30, on: true },
+  { id: 'move', title: 'Move files to colder storage', after: 'after', days: 90, on: false },
+  { id: 'delete', title: 'Delete the files themselves', after: 'after', days: 365, on: false },
+];
+---
+
+<ToolPage
+  title="S3 Lifecycle Rule Generator: Clean Up Old Versions"
+  description="Build an S3 lifecycle configuration that removes unfinished uploads and old versions, moves files to Glacier and expires what you don’t need."
+  heading="A bucket that tidies up after itself."
+  lede="Tick what S3 should do on its own. You get the lifecycle configuration and the command that applies it."
+  faq={[
+    { q: 'Will this delete my current files?', a: 'Only if you tick “Delete the files themselves”. On a bucket with versioning, even that leaves an earlier version behind, which the versions action removes later. Without versioning it’s final.' },
+    { q: 'What happens to rules I already have?', a: 'The command replaces all of them. Save the old ones first with aws s3api get-bucket-lifecycle-configuration, and add their rules to the file.' },
+    { q: 'How soon does it work?', a: 'S3 runs lifecycle rules once a day, and a rule covers files that are already there. On a large bucket the clean-up can take longer, but you stop paying for a file on the day it’s due to be deleted.' },
+    { q: 'Why don’t small files move?', a: 'By default S3 leaves files under 128 KB where they are, because each move costs a request and the colder classes would bill many of them as 128 KB anyway.' },
+  ]}
+  app={{ title: 'Find out what there is to clean.', text: 'Cost Insights in Bucketdeck Pro lists uploads that never finished and earlier versions, with what each costs a month, and shows what a colder storage class would save on files you haven’t touched.' }}
+>
+  <form class="tool" slot="tool" id="lifecycle-form">
+    <fieldset class="actions-list">
+      <legend>What should S3 do?</legend>
+      {actions.map(({ id, title, after, days, on }) => (
+        <div class="action">
+          <label class="check"><input type="checkbox" name={id} checked={on} /><span>{title}</span></label>
+          <span class="amount">
+            <label for={`${id}-days`}>{after}</label>
+            <input id={`${id}-days`} name={`${id}-days`} type="number" min="1" step="1" value={days} inputmode="numeric" />
+            <span>days</span>
+          </span>
+        </div>
+      ))}
+    </fieldset>
+    <div class="fields">
+      <div class="field">
+        <label for="class">Colder storage</label>
+        <select id="class" name="class">
+          {Object.entries(storageClasses).map(([id, { name }]) => <option value={id} selected={id === 'GLACIER_IR'}>{name}</option>)}
+        </select>
+      </div>
+      <div class="field">
+        <label for="keep">Always keep this many earlier versions</label>
+        <input id="keep" name="keep" type="number" min="0" max="100" step="1" value="0" inputmode="numeric" />
+      </div>
+      <div class="field">
+        <label for="prefix">Folder, if not the whole bucket</label>
+        <input class="code" id="prefix" name="prefix" placeholder="logs" autocomplete="off" autocapitalize="off" spellcheck="false" />
+      </div>
+      <div class="field">
+        <label for="bucket">Bucket, for the command</label>
+        <input class="code" id="bucket" name="bucket" value="my-bucket" autocomplete="off" autocapitalize="off" spellcheck="false" />
+      </div>
+    </div>
+    <p class="problem" id="problem" role="status"></p>
+    <p class="notice" id="note" hidden></p>
+    <Code id="json" title="lifecycle.json" text={text} />
+    <Code id="command" title="Apply it. This replaces the bucket’s current rules" text={'aws s3api put-bucket-lifecycle-configuration --bucket my-bucket \\\n  --lifecycle-configuration file://lifecycle.json'} />
+  </form>
+
+  <h2>The two rules almost every bucket needs</h2>
+  <p>
+    <strong>Unfinished uploads.</strong> Large files are sent in parts. If an upload stops halfway, the parts stay, you pay
+    for them, and no file listing shows them. Seven days is long enough for any upload that’s still alive.
+  </p>
+  <p>
+    <strong>Earlier versions.</strong> With versioning on, every save and every delete keeps the old copy. Thirty days gives
+    you time to notice a mistake. When the last version of a deleted file is gone, S3 also removes the marker it left, if
+    the rule says so; this one does unless you keep a number of versions or delete files by age.
+  </p>
+
+  <h2>Before you move files somewhere colder</h2>
+  <table>
+    <thead><tr><th scope="col">Class</th><th scope="col">Billed for at least</th><th scope="col">Opens</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Standard-IA</th><td>30 days</td><td>At once, for a fee per GB</td></tr>
+      <tr><th scope="row">One Zone-IA</th><td>30 days</td><td>At once, for a fee per GB; stored in one zone only</td></tr>
+      <tr><th scope="row">Intelligent-Tiering</th><td>No minimum</td><td>At once; a small monthly fee per file</td></tr>
+      <tr><th scope="row">Glacier Instant Retrieval</th><td>90 days</td><td>At once, for a higher fee per GB</td></tr>
+      <tr><th scope="row">Glacier Flexible Retrieval</th><td>90 days</td><td>After a restore, minutes to hours</td></tr>
+      <tr><th scope="row">Glacier Deep Archive</th><td>180 days</td><td>After a restore, hours</td></tr>
+    </tbody>
+  </table>
+  <p>
+    These classes are Amazon’s. Cloudflare R2 already removes unfinished uploads after seven days, and DigitalOcean Spaces
+    supports expiry and the clean-up of unfinished uploads, but no moves.
+    {' '}<a href="/s3-cost-calculator/">Compare what the services charge</a>.
+  </p>
+</ToolPage>
+
+<script>
+  import { lifecycle, lifecycleNote, lifecycleProblem, type StorageClass } from '../tools/lifecycle';
+  import { folderPrefix, quoted } from '../tools/names';
+  import { field, put } from '../tools/page';
+
+  const form = field<HTMLFormElement>('lifecycle-form');
+  function update() {
+    const data = new FormData(form);
+    const days = (id: string) => (data.has(id) ? Number(data.get(`${id}-days`)) : undefined);
+    const options = {
+      prefix: folderPrefix(String(data.get('prefix'))), abortDays: days('abort'), versionDays: days('versions'), moveDays: days('move'), deleteDays: days('delete'),
+      moveClass: data.get('class') as StorageClass, keepVersions: data.has('versions') ? Number(data.get('keep')) : undefined,
+    };
+    const problem = lifecycleProblem(options);
+    put('problem', problem);
+    put('note', problem ? undefined : lifecycleNote(options));
+    if (problem) return;
+    field('json').textContent = JSON.stringify(lifecycle(options), null, 2);
+    field('command').textContent = `aws s3api put-bucket-lifecycle-configuration --bucket ${quoted(String(data.get('bucket')).trim() || 'my-bucket')} \\\n  --lifecycle-configuration file://lifecycle.json`;
+  }
+  form.addEventListener('input', update);
+  form.addEventListener('submit', (event) => event.preventDefault());
+  update();
+</script>

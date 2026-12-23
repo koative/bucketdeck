@@ -47,9 +47,9 @@ for pin in sorted(pins, key=lambda p: p["identity"]):
     components.append((name, version, pin["location"].removesuffix(".git"), notices))
 
 parts = [
-    "<!doctype html><meta charset=utf-8>",
+    "<!doctype html><meta charset=utf-8><meta name=viewport content=width=device-width>",
     "<style>body{font:11px -apple-system,sans-serif}h2{font-size:12px;margin:14px 0 4px}"
-    "pre{font:10px ui-monospace,monospace;white-space:pre-wrap}</style>",
+    "pre{font:10px ui-monospace,monospace;white-space:pre-wrap}:root{color-scheme:light dark}@supports(-webkit-touch-callout:none){body{font:-apple-system-footnote;padding:0 16px;overflow-wrap:anywhere}h2{font:-apple-system-headline}pre{font-size:.85em}}</style>",
     "<p>Copyright © 2026 Koative LLC. Bucketdeck is free software under the GNU General Public License, version 3;"
     " its source code is at https://github.com/koative/bucketdeck. It is built with these open-source components:</p>",
 ]

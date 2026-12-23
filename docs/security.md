@@ -10,7 +10,19 @@ Downloads stream into the system's temporary-items folder on the destination vol
 
 A batch download creates a new `Bucketdeck Export-*` folder inside the chosen directory; completed files stay there if a later file fails or the batch is cancelled. Each file name is derived from the object key and reduced to a single safe path component, so a key can never place a file outside that folder. Names are made unique case-insensitively, so two selected objects never overwrite each other, even on a case-insensitive volume.
 
-The included demo seeder is separate from the app. It reads credentials from environment variables, passes them to `curl` on standard input rather than on the command line, and uploads only the six named demo objects to the bucket and prefix you choose. It does not modify the app's Keychain or profile file.
+The sample files are part of the app and live in memory. Their connections never reach the network.
+
+Scheduled Backups keeps its list of folders, destinations and recent results in `backups.json` beside `profiles.json`, readable only by you. It holds local paths and a reference to the connection, no keys. Quick Share's destination and link settings are ordinary preferences.
+
+The demo seeder in `scripts/` is separate from the app. It reads credentials from environment variables, passes them to `curl` on standard input rather than on the command line, and uploads only the demo objects to the buckets you choose. It does not modify the app's Keychain or profile file.
+
+## What the app contacts
+
+Bucketdeck talks to the storage endpoints of your connections, and to AWS sign-in services when a connection uses an AWS CLI profile that needs them. There is no account, no analytics and no crash reporting. One other request exists: **Check for Updates** asks GitHub for the newest release, when you choose it or once a day if you turn that on. It sends nothing about you or your storage, and the app never downloads or installs an update by itself.
+
+## Licenses
+
+A Pro license key contains the buyer's name and email address, an order number and a date, signed with Koative's private key (Ed25519). The app checks the signature on your Mac against a public key built into it, stores the key as a preference, and never sends it anywhere. Treat the key as personal: anyone who has it can read the name and address in it.
 
 ## Changes to S3
 
@@ -19,6 +31,12 @@ Every connection starts read-only. Upload, New Folder, rename, Move To, Delete, 
 Uploading a folder sends its regular files and skips hidden files (such as `.DS_Store`) and symbolic links. Rename and Move To copy each object and delete the source only after its copy succeeded. Delete asks for confirmation; on a bucket without versioning it is permanent, and on a versioned bucket it adds delete markers that Show Deleted Files can restore. Saving metadata rewrites the object in place.
 
 Sync in Compare with Local Folder runs only after a complete comparison and a confirmation that lists what it will do. It never deletes on either side. **Update S3** needs **Allow changes** and replaces changed objects; the confirmation says so when the bucket has no versioning. **Update Mac** only reads S3: each download is written to a temporary file on the same volume first, and only once it has finished does the file it replaces move to the Trash and the new copy take its place, so a failed or cancelled download leaves the old file where it was. Keys that would resolve outside the chosen folder (such as `../`) are refused.
+
+Scheduled Backups uploads new and changed files the same way as Update S3, and also a file that is newer on the Mac when the checksums can't be compared. It never deletes, on either side, and a connection that isn't allowed to change files can't be chosen. **Copy to Another Connection** passes files through this Mac: each is downloaded to a private temporary folder, uploaded, and removed. Discarding unfinished uploads in Cost Insights asks first and names what will be removed; one that is still running would fail.
+
+## iPhone and iPad
+
+The iOS app follows the same rules. Keys are Keychain items that can be read only while the device is unlocked and never move to another device, not even in a backup. The optional lock asks for Face ID, Touch ID or the passcode when you come back, and covers the app, sheets included, in the app switcher. Copies made for previews, sharing and uploads are removed after use, and what a crash left behind at the next launch. Purchases go through the App Store.
 
 ## Share links
 

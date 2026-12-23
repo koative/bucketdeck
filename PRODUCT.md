@@ -26,7 +26,7 @@ The owner chose these three to lead (2026-10-17):
 
 1. A real Mac app: SwiftUI with the macOS 26 Liquid Glass look, Quick Look, Spotlight favorites, App Intents for Shortcuts, `s3://` links, native multi-selection and keyboard commands, credentials in the macOS Keychain.
 2. Amazon S3 and S3-compatible stores: custom HTTP/HTTPS endpoints, path or virtual-host addressing, region, access keys with optional session token or a named AWS CLI profile (roles, IAM Identity Center), and known-bucket access for accounts without `ListBuckets`.
-3. Free and open source under the GNU GPL v3 (releases through v0.2.3 were MIT), distributed as a signed and notarized universal DMG from GitHub Releases.
+3. Free and open source under the GNU GPL v3 (releases through v0.2.3 were MIT), except for Bucketdeck Pro, whose code is private; distributed as a signed and notarized universal DMG from GitHub Releases.
 
 ## Operating Context
 
@@ -42,19 +42,19 @@ Download `Bucketdeck-macOS.dmg` from `https://github.com/koative/bucketdeck/rele
 
 ## Brand Commitments
 
-Name: Bucketdeck, published by Koative (github.com/koative). App icon: two nested glass bands on blue, authored in Icon Composer as `App/AppIcon.icon`; macOS renderings for the web and a flat mark live in `brand/`. Website copy in English, matching the app and README. [Language inferred from the repository.]
+Name: Bucketdeck, published by Koative (github.com/koative). App icon: a blue glass bucket with three cards in it (coral, violet, amber), authored in Icon Composer as `App/AppIcon.icon`; macOS renderings for the web and a flat mark live in `brand/`. Website copy in English, matching the app and README. [Language inferred from the repository.]
 
-Website direction (owner choice, 2026-10-17): the category standard for a Mac app site, executed straight at the craft level of culturedcode.com/things and apple.com product pages. No novelty concept or costume.
+Website direction (2026-12-23, after the owner asked for a full redesign): "The bucket you can see into". The sample bucket's real files are tiles that scrolling rearranges, followed by real app windows. It replaces the plain Mac app page of October 2026. The system is in `DESIGN.md`. The site also carries free S3 tools and a page for each provider, which bring in search traffic and must be useful without the app.
 
 ## Evidence on Hand
 
-- Real app screenshots: `docs/media/browser-grid.jpg`, `docs/media/browser-list.jpg`, `docs/media/storage-overview.jpg`. They show a real Bucketdeck window against a local Garage bucket filled with fictional demo objects (generated scenery images and a short video in `docs/demo-assets/travel/`).
+- Real app screenshots: `docs/media/*.png` for the Mac app, `docs/media/ios/*.png` for iPhone. They show the app with its built-in sample files: product shots and two short films of Kestrel, a design brand that does not exist, rendered by `docs/demo-assets/studio.py`.
 - Release notes in `docs/releases/`, compatibility in `docs/compatibility.md`, local data and credential handling in `docs/security.md`.
 - No testimonials, user counts, press, ratings or benchmarks exist. The repository has very few stars and downloads; never display or invent adoption numbers.
 
 ## Product Principles
 
-- Show the real app at work; every visual of the product on the website is a genuine screenshot. The one exception is the share card (`site/public/og.png`), cut from the owner-supplied campaign banner in `brand/banner/`.
+- Show the real app at work; every visual of the product on the website is a genuine screenshot. Illustrations may only draw the sample bucket's real files: the story's tiles, and the share cards made from them at build time.
 - Claims stay inside the documented evidence, especially provider compatibility.
 - Safety is a default, not a feature toggle hunt: read-only until the user allows changes.
 - Native first: behave like a Mac app, not a web console in a window.

@@ -1,0 +1,26 @@
+---
+// The one place that says what Pro costs and how to get it.
+import { checkoutURL, price, trialDays } from '../data/pro';
+import { dmg } from '../data/links';
+interface Props {
+  /** Adds a link to the Pro page, for use outside it. */
+  linked?: boolean;
+}
+const { linked = false } = Astro.props;
+---
+
+<div class="price">
+  <p class="price-figure"><strong>${price}</strong> once</p>
+  <p class="price-text">
+    Every Pro feature, on all your own Macs. No subscription and no account. Try all of it free for {trialDays} days: the
+    trial starts inside the app and asks for nothing.
+  </p>
+  <div class="actions">
+    {checkoutURL
+      ? <a class="button" href={checkoutURL}>Buy Bucketdeck Pro</a>
+      : <a class="button" href={dmg}>Download and try Pro</a>}
+    {linked && <a href="/pro/">Everything in Pro</a>}
+    {!linked && checkoutURL && <a href={dmg}>Download and try it first</a>}
+  </div>
+  {!checkoutURL && !linked && <p class="fine">The shop isn’t open yet. Until it is, the trial is the way to use Pro.</p>}
+</div>

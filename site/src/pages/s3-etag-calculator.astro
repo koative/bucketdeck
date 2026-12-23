@@ -1,0 +1,152 @@
+---
+import ToolPage from '../components/ToolPage.astro';
+---
+
+<ToolPage
+  title="S3 ETag Calculator: Check a File Against Its Multipart ETag"
+  description="Calculate the S3 ETag of a local file, multipart uploads included, and compare it with the one in your bucket. The file is read in your browser and never uploaded."
+  heading="Is it the same file?"
+  lede="Drop a file and paste its ETag from S3. The page works out how the file was cut up when it was uploaded, and tells you whether they match."
+  faq={[
+    { q: 'What does the number after the dash mean?', a: 'How many parts the file was uploaded in. An ETag without a dash is usually the MD5 of the file. With a dash it’s the MD5 of the parts’ MD5s, so it depends on the part size too.' },
+    { q: 'Why do my ETags differ when the files are the same?', a: 'They were probably uploaded with different part sizes, by different programs. The ETag then differs although every byte is the same. This page tries the part sizes that would give the number of parts in your ETag.' },
+    { q: 'Can’t I calculate it for every file?', a: 'No. Files encrypted with SSE-KMS or with your own key (SSE-C) have an ETag that isn’t an MD5 of anything you have. For those, compare a checksum that S3 stores next to the file, such as SHA-256 or CRC64NVME.' },
+    { q: 'Is my file uploaded?', a: 'No. Your browser reads it from your disk piece by piece and calculates the hash itself. You can turn off your internet connection first and it still works.' },
+  ]}
+  app={{ title: 'Or check the whole folder.', text: 'Compare with Local Folder in Bucketdeck matches every file by path, size and checksum, multipart uploads included, and then sends only what’s missing or different. It’s in the free app.' }}
+>
+  <form class="tool" slot="tool" id="etag-form">
+    <div class="field">
+      <label for="etag">ETag in S3, if you want to compare</label>
+      <input class="code" id="etag" placeholder="9b2cf535f27731c974343645a3985328-12" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="problem" />
+      <p class="problem" id="problem" role="status"></p>
+    </div>
+    <label class="drop" id="drop">
+      <strong id="drop-title">Drop a file here</strong>
+      <span id="drop-detail">or choose one. Any size; it stays on your computer.</span>
+      <input type="file" id="file" />
+    </label>
+    <noscript><p>This tool needs JavaScript, because the file is read in your browser.</p></noscript>
+    <div class="field" id="reading" hidden><label for="progress" id="progress-label">Reading the file</label><progress id="progress" max="1" value="0"></progress></div>
+    <div class="result" id="result" role="status" hidden>
+      <p class="verdict" id="verdict"><span id="verdict-text"></span><small id="verdict-detail"></small></p>
+      <dl class="values" id="hashes"></dl>
+    </div>
+  </form>
+
+  <h2>How S3 makes a multipart ETag</h2>
+  <ol>
+    <li>The program that uploads the file cuts it into parts, all the same size except the last.</li>
+    <li>S3 calculates the MD5 of each part.</li>
+    <li>It puts those MD5s one after another, as bytes, and calculates the MD5 of that.</li>
+    <li>It adds a dash and the number of parts.</li>
+  </ol>
+  <p>To get the same result from a local file you need the part size. These are the usual ones:</p>
+  <table>
+    <thead><tr><th scope="col">Uploaded with</th><th scope="col">Part size, unless you change it</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">AWS CLI</th><td>8 MB</td></tr>
+      <tr><th scope="row">s3cmd</th><td>15 MB</td></tr>
+      <tr><th scope="row">rclone</th><td>5 MiB</td></tr>
+      <tr><th scope="row">Bucketdeck</th><td>16 MiB, more for files over 167 GB</td></tr>
+    </tbody>
+  </table>
+  <p>
+    Programs often raise the part size for very large files, because S3 allows 10,000 parts at most. The calculator takes
+    that into account by also trying the smallest whole size that gives the right number of parts.
+  </p>
+
+  <h2>Finding the ETag</h2>
+  <pre tabindex="0"><code>aws s3api head-object --bucket my-bucket --key video.mov --query ETag</code></pre>
+  <p>In Bucketdeck, select the file and open Info. The ETag is under Details.</p>
+</ToolPage>
+
+<script>
+  import { MiB, partSizes, readETag } from '../tools/etag';
+  import type { FromWorker } from '../tools/etag.worker';
+  import { field, put } from '../tools/page';
+
+  const etag = field('etag');
+  const picker = field('file');
+  const drop = field('drop');
+  const size = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(2)} GB` : bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${bytes.toLocaleString('en-US')} bytes`);
+  let worker: Worker | undefined;
+  let file: File | undefined;
+
+  function check() {
+    const wanted = readETag(etag.value);
+    const wrong = etag.value.trim() !== '' && !wanted;
+    etag.setAttribute('aria-invalid', String(wrong));
+    put('problem', wrong ? 'An ETag is 32 letters and digits, sometimes with a dash and a number of parts.' : undefined);
+    if (file && !wrong) read(file, wanted);
+  }
+
+  function read(file: File, wanted: ReturnType<typeof readETag>) {
+    worker?.terminate();
+    field('drop-title').textContent = file.name;
+    field('drop-detail').textContent = `${size(file.size)}. Drop another one to replace it.`;
+    const sizes = wanted?.parts ? partSizes(file.size, wanted.parts) : wanted ? [] : [5, 8, 15, 16].map((n) => n * MiB).filter((part) => part < file.size);
+    field('result').hidden = true;
+    field('reading').hidden = false;
+    const bar = field<HTMLProgressElement>('progress');
+    bar.value = 0;
+    worker = new Worker(new URL('../tools/etag.worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
+      if ('done' in data) {
+        bar.value = data.done / Math.max(1, file.size);
+        field('progress-label').textContent = `Read ${size(data.done)} of ${size(file.size)}`;
+        return;
+      }
+      field('reading').hidden = true;
+      if ('failed' in data) return put('problem', 'The file couldn’t be read. It may have been moved or changed. Choose it again.');
+      show(data.result, wanted);
+    };
+    worker.postMessage({ file, sizes });
+  }
+
+  function show({ md5, multipart }: Extract<FromWorker, { result: unknown }>['result'], wanted: ReturnType<typeof readETag>) {
+    const match = wanted?.parts ? multipart.find(({ etag }) => etag === `${wanted.hash}-${wanted.parts}`) : wanted?.hash === md5 ? { size: 0 } : undefined;
+    const verdict = field('verdict');
+    verdict.className = `verdict ${wanted ? (match ? 'good' : 'bad') : ''}`;
+    if (!wanted) {
+      put('verdict-text', 'Here’s what S3 would call it.');
+      put('verdict-detail', 'Which one depends on how the file was uploaded. Paste its ETag above to compare.');
+    } else if (match) {
+      put('verdict-text', 'Same file.');
+      put('verdict-detail', wanted.parts ? `It was uploaded in ${wanted.parts} ${wanted.parts === 1 ? 'part' : `parts of ${match.size / MiB} MiB`}.` : 'Its MD5 is the ETag.');
+    } else {
+      put('verdict-text', 'No match.');
+      put('verdict-detail', wanted.parts && !multipart.length
+        ? `No usual part size cuts this file into ${wanted.parts} parts, so it’s most likely a different file.`
+        : 'The contents differ, or the object is encrypted with SSE-KMS or your own key, or it was uploaded with an unusual part size.');
+    }
+    const rows = [['MD5, for a single upload', md5], ...multipart.map(({ size: part, etag }) => [`${part / MiB} MiB parts`, etag])];
+    field('hashes').replaceChildren(...rows.map(([name, value], index) => {
+      const row = document.createElement('div');
+      const [dt, dd, button] = [document.createElement('dt'), document.createElement('dd'), document.createElement('button')];
+      Object.assign(dt, { textContent: name });
+      Object.assign(dd, { textContent: value, id: `hash-${index}`, className: 'mono' });
+      Object.assign(button, { textContent: 'Copy', type: 'button', className: 'button small quiet', ariaLabel: `Copy ${name}` });
+      button.dataset.copy = dd.id;
+      row.append(dt, dd, button);
+      return row;
+    }));
+    field('result').hidden = false;
+  }
+
+  const take = (chosen?: File | null) => {
+    if (!chosen) return;
+    file = chosen;
+    check();
+  };
+  picker.addEventListener('change', () => take(picker.files?.[0]));
+  etag.addEventListener('input', check);
+  for (const name of ['dragenter', 'dragover', 'dragleave', 'drop'] as const) {
+    drop.addEventListener(name, (event) => {
+      event.preventDefault();
+      drop.classList.toggle('over', name === 'dragenter' || name === 'dragover');
+      if (name === 'drop') take(event.dataTransfer?.files[0]);
+    });
+  }
+  field('etag-form').addEventListener('submit', (event) => event.preventDefault());
+</script>

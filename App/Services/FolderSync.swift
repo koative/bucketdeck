@@ -38,10 +38,14 @@ final class FolderSync {
     var changedFiles: Int { items.count(where: \.replaces) }
   }
 
+  /// Syncs still copying, so quitting can ask first.
+  private(set) static var running: Set<ObjectIdentifier> = []
+
   let plan: Plan
   /// Finished files count at their listed size, failed ones included, so the totals are reached at the end.
   private(set) var progress: BatchDownloadProgress
   private(set) var transferredFiles = 0
+  private(set) var transferredBytes: Int64 = 0
   private(set) var failedPaths: [String] = []
   private(set) var isRunning = false
   private(set) var isFinished = false
@@ -72,9 +76,11 @@ final class FolderSync {
 
   // MARK: Planning
 
-  /// What `direction` copies, given the entries of a complete comparison of `localFolder` with `location`.
+  /// What `direction` copies, given the entries of a complete comparison of `localFolder` with `location`. With
+  /// `sendsNewerUnverified`, a file whose object can't prove its content counts as changed when it is newer here.
   nonisolated static func plan(
-    _ direction: Direction, entries: [BackupVerification.Entry], location: S3Location, localFolder: URL
+    _ direction: Direction, entries: [BackupVerification.Entry], location: S3Location, localFolder: URL,
+    sendsNewerUnverified: Bool = false
   ) -> Plan {
     let (new, targetOnly): (Status, Status) =
       direction == .toS3 ? (.missingInS3, .onlyInS3) : (.onlyInS3, .missingInS3)
@@ -82,7 +88,8 @@ final class FolderSync {
     var leftAlone: [Status: Int] = [:]
     var targetOnlyCount = 0
     for entry in entries {
-      switch entry.status {
+      let isNewer = sendsNewerUnverified && entry.status == .unverified && entry.isNewerHere
+      switch isNewer ? .different : entry.status {
       case new, .different, .sizeMismatch:
         items.append(
           Item(
@@ -116,6 +123,7 @@ final class FolderSync {
   func start() {
     guard task == nil, plan.direction == .toMac || source.profile.allowsChanges else { return }
     isRunning = true
+    Self.running.insert(ObjectIdentifier(self))
     let (items, direction, repository, source, trash) =
       (plan.items, plan.direction, repository, source, trash)
     let tally = BatchTally(items.map { (1, $0.size) }) { [weak self] in self?.progress = $0 }
@@ -131,8 +139,10 @@ final class FolderSync {
         }
       }
       (transferredFiles, failedPaths) = await tally.result()
+      transferredBytes = tally.doneBytes
       wasCancelled = Task.isCancelled
       isRunning = false
+      Self.running.remove(ObjectIdentifier(self))
       isFinished = true
     }
   }
@@ -140,6 +150,7 @@ final class FolderSync {
   /// Stops starting files; running ones stop through their task. Files already copied stay copied.
   func cancel() {
     task?.cancel()
+    Self.running.remove(ObjectIdentifier(self))
   }
 
   /// Update Mac downloads next to the destination first, so a failed or cancelled download leaves the local file
@@ -151,7 +162,7 @@ final class FolderSync {
     trash: @Sendable (URL) throws -> Void, progress: @escaping @Sendable (Int64) -> Void
   ) async throws {
     guard let localURL = item.localURL else {
-      throw S3Failure(category: .localFile, message: "This path can't be saved on a Mac.")
+      throw S3Failure(category: .localFile, message: "This path can’t be saved on a Mac.")
     }
     guard direction == .toMac else {
       try await repository.uploadFile(
@@ -169,7 +180,7 @@ final class FolderSync {
     for _ in item.relativePath.split(separator: "/").dropLast() {
       guard type(parent) ?? .typeDirectory == .typeDirectory else {
         throw S3Failure(
-          category: .localFile, message: "“\(parent.lastPathComponent)” on this Mac isn't a folder.")
+          category: .localFile, message: "“\(parent.lastPathComponent)” on this Mac isn’t a folder.")
       }
       parent.deleteLastPathComponent()
     }

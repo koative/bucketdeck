@@ -1,0 +1,29 @@
+---
+import Mark from './Mark.astro';
+import { dmg, repo } from '../data/links';
+/** The iPhone app opens the plain pages. App Review doesn't let it lead to a page that sells Pro another way. */
+interface Props {
+  plain?: boolean;
+}
+const { plain = false } = Astro.props;
+const links = [
+  ['Features', '/#features'],
+  ['Pro', '/pro/'],
+  ['Tools', '/tools/'],
+  ['GitHub', repo],
+];
+---
+
+<header class="lid">
+  <div class="lid-inner">
+    <a class="brand" href="/" style="color: var(--blue-press)"><Mark /> <span>Bucketdeck</span></a>
+    {!plain && (
+      <>
+        <nav aria-label="Main">
+          {links.map(([title, href]) => <a href={href} aria-current={href === Astro.url.pathname ? 'page' : undefined}>{title}</a>)}
+        </nav>
+        <a class="button small" href={dmg}>Download</a>
+      </>
+    )}
+  </div>
+</header>

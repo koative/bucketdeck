@@ -6,9 +6,11 @@ import SwiftUI
 struct BrowserCommands: Commands {
   let model: AppModel
   @Bindable var browser: BrowserController
+  let updates: Updates
 
   @AppStorage("showsPreviews") private var showsPreviews = true
   @Environment(\.openWindow) private var openWindow
+  @Environment(\.openSettings) private var openSettings
 
   var body: some Commands {
     // Text-editing shortcuts like ⌘↑/⌘↓ must reach the fields of an open sheet.
@@ -22,12 +24,29 @@ struct BrowserCommands: Commands {
     let changesUnavailable = !browsing || !browser.canModify
     let _ = MenuBarRefresh.schedule()
 
+    CommandGroup(after: .appInfo) {
+      Button("Check for Updates…") {
+        UserDefaults.standard.set(SettingsTab.general.rawValue, forKey: SettingsTab.key)
+        openSettings()
+        Task { await updates.check() }
+      }
+      #if PRO
+        Button("Bucketdeck Pro…") {
+          UserDefaults.standard.set(SettingsTab.pro.rawValue, forKey: SettingsTab.key)
+          openSettings()
+        }
+      #endif
+    }
+
     CommandGroup(replacing: .newItem) {
       Button("New Connection…") { browser.editorTarget = EditorTarget(profile: nil) }
         .keyboardShortcut("n")
         .disabled(browser.isSheetPresented)
       Button("Edit Connection…") { browser.editorTarget = EditorTarget(profile: model.selectedProfile) }
-        .disabled(model.selectedProfile == nil || browser.isSheetPresented)
+        .disabled(
+          model.selectedProfile == nil || model.selectedProfile?.isDemo == true || browser.isSheetPresented)
+      Button("New Bucket…") { browser.showsNewBucket = true }
+        .disabled(model.selectedProfile?.allowsChanges != true || browser.isSheetPresented)
       Button("Go to Location…") { browser.showsLocationSheet = true }
         .keyboardShortcut("g", modifiers: [.command, .shift])
         .disabled(model.selectedProfile == nil || browser.isSheetPresented)
@@ -54,6 +73,9 @@ struct BrowserCommands: Commands {
         if let insight { openWindow(id: "backup-verify", value: insight) }
       }
       .disabled(insight == nil)
+      #if PRO
+        Button("Backups…") { openWindow(id: "backups") }
+      #endif
     }
 
     CommandGroup(after: .pasteboard) {
@@ -62,6 +84,10 @@ struct BrowserCommands: Commands {
         .disabled(changesUnavailable || browser.selection.count != 1)
       Button("Move To…") { browser.requestMove(browser.selection) }
         .disabled(changesUnavailable || browser.selection.isEmpty)
+      #if PRO
+        Button("Copy to Another Connection…") { browser.requestCopyAcross(browser.selection) }
+          .disabled(!browsing || browser.historyMode != nil || browser.selection.isEmpty)
+      #endif
       // ⌘⌫ must still delete text while the search field is being edited.
       Button("Delete…") { browser.requestDelete(browser.selection) }
         .keyboardShortcut(.delete)
@@ -117,6 +143,10 @@ struct BrowserCommands: Commands {
     }
 
     CommandMenu("Go") {
+      Button("Command Palette…") { browser.showsPalette.toggle() }
+        .keyboardShortcut("k")
+        .disabled(browser.isSheetPresented && !browser.showsPalette)
+      Divider()
       Button("Back") { browser.goBack() }
         .keyboardShortcut("[")
         .disabled(!browser.history.canGoBack || browser.isSheetPresented)

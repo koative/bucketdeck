@@ -70,12 +70,12 @@ final class AppModel {
       profilesLoaded = true
       connectionFailure = S3Failure(
         category: .localFile,
-        message: "Saved connections couldn't be read. A copy was kept as \(error.backupName).")
+        message: "Saved connections couldn’t be read. A copy was kept as \(error.backupName).")
       return
     } catch {
       profilesLoaded = false
       connectionFailure = S3Failure(
-        category: .localFile, message: "Saved connections couldn't be read.",
+        category: .localFile, message: "Saved connections couldn’t be read.",
         technicalDetail: error.localizedDescription)
       return
     }
@@ -116,10 +116,62 @@ final class AppModel {
       throw error
     }
     profiles = updated
+    // The keys or the server may be others now; selecting it lists its buckets again.
+    defaults.removeObject(forKey: Self.bucketsKey(profile.id))
     if !usesKeychain, previous?.credentialSource == .keychain {
       try? await credentialStore.delete(reference: profile.credentialReference)
     }
     selectProfile(profile.id)
+  }
+
+  /// Adds the sample connections, or opens them when they are already there.
+  func openSamples() async throws {
+    for sample in DemoRepository.profiles.reversed() where !profiles.contains(where: { $0.id == sample.id }) {
+      try await save(sample, credentials: nil)
+    }
+    selectProfile(DemoRepository.studio.id)
+  }
+
+  /// Creates a private bucket on the selected connection and opens it; nil on success, else what went wrong.
+  func createBucket(named name: String, versioning: Bool) async -> String? {
+    guard let profile = selectedProfile, profile.allowsChanges, let credentials = selectedCredentials else {
+      return "This connection is read-only. Edit the connection and turn on Allow Changes."
+    }
+    // Amazon answers yes to creating a bucket you already own, so it is looked up first. The list on screen may
+    // be old.
+    let listed = (try? await repository.listBuckets(profile: profile, credentials: credentials)) ?? []
+    guard !listed.contains(name), selectedProfileID != profile.id || !buckets.contains(name) else {
+      return "You already have a bucket called “\(name)”."
+    }
+    var created = false
+    do {
+      try await repository.createBucket(profile: profile, credentials: credentials, bucket: name)
+      created = true
+      guard selectedProfileID == profile.id else { return nil }
+      buckets = (Set(buckets).union([name])).sorted()
+      if versioning {
+        try await repository.enableVersioning(profile: profile, credentials: credentials, bucket: name)
+      }
+      if selectedProfileID == profile.id { open(try S3Location(bucket: name)) }
+      return nil
+    } catch {
+      let message = Self.failure(for: error).message
+      return created
+        ? "“\(name)” was created, but versioning couldn’t be turned on. \(message)" : message
+    }
+  }
+
+  /// Amazon's naming rules, which other services follow too; nil when `name` is fine.
+  static func bucketNameProblem(_ name: String) -> String? {
+    guard (3...63).contains(name.utf8.count) else { return "Use 3 to 63 characters." }
+    let allowed = Set("abcdefghijklmnopqrstuvwxyz0123456789-.")
+    guard name.allSatisfy(allowed.contains) else {
+      return "Use only lowercase letters, numbers, dots and hyphens."
+    }
+    guard name.first?.isPunctuation == false, name.last?.isPunctuation == false, !name.contains("..") else {
+      return "Start and end with a letter or number, without two dots in a row."
+    }
+    return nil
   }
 
   func delete(_ profile: ConnectionProfile) async throws {
@@ -128,6 +180,7 @@ final class AppModel {
     try await profileStore.save(updated)
     profiles = updated
     defaults.removeObject(forKey: Self.recentsKey(profile.id))
+    defaults.removeObject(forKey: Self.bucketsKey(profile.id))
     if selectedProfileID == profile.id { selectProfile(updated.first?.id) }
     guard profile.credentialSource == .keychain else { return }
     do {
@@ -135,7 +188,7 @@ final class AppModel {
     } catch {
       throw S3Failure(
         category: .unknown,
-        message: "The connection was removed, but its Keychain item couldn't be deleted.",
+        message: "The connection was removed, but its Keychain item couldn’t be deleted.",
         technicalDetail: "\(error)")
     }
   }
@@ -197,9 +250,10 @@ final class AppModel {
 
   private func sortedBuckets(profile: ConnectionProfile, credentials: S3Credentials) async throws -> [String]
   {
-    let found = try await repository.listBuckets(profile: profile, credentials: credentials)
+    let found = try await repository.listBuckets(profile: profile, credentials: credentials).sorted()
     try Task.checkCancellation()
-    return found.sorted()
+    defaults.set(found, forKey: Self.bucketsKey(profile.id))
+    return found
   }
 
   /// Opens an `s3://`, AWS console or S3 object URL; object links open the parent folder and set
@@ -227,17 +281,27 @@ final class AppModel {
     return pendingSelectionKey
   }
 
-  /// The selected profile when it pins or lists `bucket`, else one pinned to it, else the selected one.
+  private static func bucketsKey(_ id: UUID) -> String { "buckets.\(id.uuidString)" }
+
+  /// What profile `id` listed last time, so a link or the command palette finds the connection that has a bucket.
+  func lastListedBuckets(_ id: UUID) -> [String] {
+    defaults.stringArray(forKey: Self.bucketsKey(id)) ?? []
+  }
+
+  /// The selected profile when it pins or lists `bucket`, else one pinned to it, else one that listed it before,
+  /// else the selected one.
   func profile(forBucket bucket: String) -> ConnectionProfile? {
     if let selected = selectedProfile, selected.knownBucket == bucket || buckets.contains(bucket) {
       return selected
     }
-    return profiles.first { $0.knownBucket == bucket } ?? selectedProfile ?? profiles.first
+    return profiles.first { $0.knownBucket == bucket }
+      ?? profiles.first { lastListedBuckets($0.id).contains(bucket) } ?? selectedProfile ?? profiles.first
   }
 
-  /// Some profile pins `bucket`, or the selected profile listed it.
+  /// Some profile pins `bucket` or has listed it.
   func isKnownBucket(_ bucket: String) -> Bool {
-    buckets.contains(bucket) || profiles.contains { $0.knownBucket == bucket }
+    buckets.contains(bucket)
+      || profiles.contains { $0.knownBucket == bucket || lastListedBuckets($0.id).contains(bucket) }
   }
 
   // MARK: Favorites and recents
@@ -249,11 +313,11 @@ final class AppModel {
     favorites.contains(location)
   }
 
-  /// Adds or removes `location` in the selected profile's favorites and saves profiles.json.
+  /// Adds or removes `location` in the favorites of `profileID` (nil: the selected profile) and saves profiles.json.
   /// `profiles` changes before the save, so overlapping toggles build on each other.
-  func toggleFavorite(_ location: S3Location) async throws {
+  func toggleFavorite(_ location: S3Location, in profileID: UUID? = nil) async throws {
     try requireLoadedProfiles()
-    guard let id = selectedProfileID, profiles.contains(where: { $0.id == id }) else { return }
+    guard let id = profileID ?? selectedProfileID, profiles.contains(where: { $0.id == id }) else { return }
     func flip() {
       profiles = profiles.map { profile in
         guard profile.id == id else { return profile }
@@ -445,7 +509,7 @@ final class AppModel {
     guard profilesLoaded else {
       throw S3Failure(
         category: .localFile,
-        message: "Saved connections couldn't be read, so this change wasn't saved. Try again.")
+        message: "Saved connections couldn’t be read, so this change wasn’t saved. Try again.")
     }
   }
 
@@ -461,7 +525,7 @@ final class AppModel {
       return "Connected to \(bucket)."
     }
     let buckets = try await repository.listBuckets(profile: profile, credentials: credentials)
-    return "Connected. Found \(buckets.count) buckets."
+    return "Connected. Found \(countLabel(buckets.count, "bucket"))."
   }
 
   static func failure(for error: Error) -> S3Failure {

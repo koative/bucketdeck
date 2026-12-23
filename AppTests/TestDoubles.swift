@@ -8,8 +8,8 @@ import Testing
 /// AWS profiles resolve to `testCredentials` expiring `credentialLifetime` after each resolution; versions
 /// and details are unsupported. With `keys`, `listAllObjects` serves those (size 1) and writes update them;
 /// uploads and copies of keys ending in "bad.txt" fail, deletes of keys ending in "locked.txt" are refused. With
-/// `delay`, downloads, uploads, copies, deletes and versioning reads take that long (cancellable), so parallel
-/// calls overlap and `inFlight`/`maxInFlight` count them.
+/// `delay`, downloads, uploads, copies, deletes, versioning reads and sizes of unfinished uploads take that long
+/// (cancellable), so parallel calls overlap and `inFlight`/`maxInFlight` count them.
 actor StubRepository: S3Repository {
   struct Download: Sendable {
     let profileID: UUID
@@ -101,7 +101,7 @@ actor StubRepository: S3Repository {
     keyMarker: String?,
     versionIDMarker: String?
   ) throws -> VersionPage {
-    throw S3Failure(category: .unsupportedOperation, message: "Versions aren't stubbed.")
+    throw S3Failure(category: .unsupportedOperation, message: "Versions aren’t stubbed.")
   }
 
   func objectDetails(
@@ -111,7 +111,7 @@ actor StubRepository: S3Repository {
     key: String,
     versionID: String?
   ) throws -> ObjectDetails {
-    throw S3Failure(category: .unsupportedOperation, message: "Details aren't stubbed.")
+    throw S3Failure(category: .unsupportedOperation, message: "Details aren’t stubbed.")
   }
 
   /// The key's UTF-8 bytes, clamped to `range`.
@@ -213,6 +213,41 @@ actor StubRepository: S3Repository {
     tags: [String: String]
   ) {}
 
+  private(set) var createdBuckets: [String] = []
+  private(set) var versionedBuckets: [String] = []
+  private(set) var pending: [PendingUpload] = []
+
+  func setPending(_ uploads: [PendingUpload]) { pending = uploads }
+
+  func createBucket(profile: ConnectionProfile, credentials: S3Credentials, bucket: String) {
+    createdBuckets.append(bucket)
+  }
+
+  func enableVersioning(profile: ConnectionProfile, credentials: S3Credentials, bucket: String) {
+    versionedBuckets.append(bucket)
+  }
+
+  func listPendingUploads(
+    profile: ConnectionProfile, credentials: S3Credentials, bucket: String, prefix: String
+  ) -> [PendingUpload] {
+    pending.filter { $0.key.hasPrefix(prefix) }
+  }
+
+  func pendingUploadSize(
+    profile: ConnectionProfile, credentials: S3Credentials, bucket: String, upload: PendingUpload
+  ) async throws -> Int64 {
+    try await pause()
+    if upload.key.hasSuffix("unsized.bin") { throw S3Failure(category: .service, message: "Busy.") }
+    return 100
+  }
+
+  func abortPendingUpload(
+    profile: ConnectionProfile, credentials: S3Credentials, bucket: String, upload: PendingUpload
+  ) throws {
+    if upload.key.hasSuffix("locked.txt") { throw S3Failure(category: .authorization, message: "Denied.") }
+    pending.removeAll { $0.id == upload.id }
+  }
+
   private func store(_ key: String) {
     if keys?.contains(key) == false { keys?.append(key) }
   }
@@ -271,4 +306,59 @@ func waitUntil(_ condition: @MainActor () async -> Bool) async throws {
     try #require(attempts < 400, "Timed out waiting for the model")
     try await Task.sleep(for: .milliseconds(5))
   }
+}
+
+/// The app on its sample files.
+@MainActor
+func sampleModel(live: any S3Repository = StubRepository()) async throws -> AppModel {
+  let model = AppModel(
+    repository: RoutingRepository(live: live),
+    profileStore: ProfileStore(fileURL: scratchDirectory().appending(path: "profiles.json")),
+    credentialStore: MemoryCredentialStore(), defaults: scratchDefaults())
+  await model.loadProfilesIfNeeded()
+  try await model.openSamples()
+  return model
+}
+
+/// A writable connection to `repository`, with nothing in the way of the samples.
+@MainActor
+func stubModel(_ repository: StubRepository) async throws -> (
+  model: AppModel, profile: ConnectionProfile
+) {
+  let model = AppModel(
+    repository: repository,
+    profileStore: ProfileStore(fileURL: scratchDirectory().appending(path: "profiles.json")),
+    credentialStore: MemoryCredentialStore(), defaults: scratchDefaults())
+  await model.loadProfilesIfNeeded()
+  var profile = try garageProfile()
+  profile.allowsChanges = true
+  try await model.save(profile, credentials: testCredentials)
+  try await waitUntil { !model.isConnecting }
+  return (model, profile)
+}
+
+func source(_ profile: ConnectionProfile, _ bucket: String) -> AppModel.DownloadSource {
+  AppModel.DownloadSource(profile: profile, bucket: bucket, credentials: DemoRepository.credentials)
+}
+
+func keys(_ repository: any S3Repository, _ source: AppModel.DownloadSource, _ prefix: String = "")
+  async throws -> [String]
+{
+  try await repository.listAllObjects(
+    profile: source.profile, credentials: source.credentials, bucket: source.bucket, prefix: prefix,
+    continuationToken: nil
+  ).objects.map(\.key)
+}
+
+func put(
+  _ text: String, _ key: String, _ repository: any S3Repository, _ source: AppModel.DownloadSource,
+  headers: ObjectHeaders = ObjectHeaders()
+) async throws {
+  let file = scratchDirectory()
+  try Data(text.utf8).write(to: file)
+  defer { try? FileManager.default.removeItem(at: file) }
+  try await repository.uploadFile(
+    profile: source.profile, credentials: source.credentials, bucket: source.bucket, key: key, from: file,
+    headers: headers
+  ) { _ in }
 }

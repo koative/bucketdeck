@@ -23,6 +23,10 @@ struct ChangeResult: Equatable {
   let cancelled: Bool
 }
 
+enum ConflictChoice {
+  case replace, keepBoth, skip
+}
+
 typealias ConflictAnswer = (choice: ConflictChoice, applyToAll: Bool)
 
 /// Plans and runs writes for one connection, four objects at a time, like `BatchDownloader`.
@@ -62,7 +66,7 @@ struct ObjectChanges {
       _ = try walk(url.resolvingSymlinksInPath(), key: prefix + url.lastPathComponent)
     } catch {
       throw S3Failure(
-        category: .localFile, message: "“\(url.lastPathComponent)” couldn't be read.",
+        category: .localFile, message: "“\(url.lastPathComponent)” couldn’t be read.",
         technicalDetail: error.localizedDescription)
     }
     return items
@@ -131,7 +135,7 @@ struct ObjectChanges {
   /// Why `rows` can't move into the folder `prefix`, or nil.
   nonisolated static func moveProblem(_ rows: [BrowserRow], to prefix: String) -> String? {
     if let folder = rows.first(where: { $0.isFolder && prefix.utf8.starts(with: $0.fullKey.utf8) }) {
-      return "“\(folder.name)” can't be moved into itself."
+      return "“\(folder.name)” can’t be moved into itself."
     }
     if rows.allSatisfy({ parentPrefix(of: $0.fullKey).utf8.elementsEqual(prefix.utf8) }) {
       return rows.count == 1
@@ -143,8 +147,8 @@ struct ObjectChanges {
   /// Why `name` can't name a file or folder, or nil.
   nonisolated static func nameProblem(_ name: String) -> String? {
     if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Enter a name." }
-    if name.unicodeScalars.contains("/") { return "Names can't contain “/”." }
-    if name == "." || name == ".." { return "“\(name)” can't be used as a name." }
+    if name.unicodeScalars.contains("/") { return "Names can’t contain “/”." }
+    if name == "." || name == ".." { return "“\(name)” can’t be used as a name." }
     return nil
   }
 
@@ -298,7 +302,7 @@ struct ObjectChanges {
   func upload(
     _ items: [UploadItem], progress: @escaping @MainActor (BatchDownloadProgress) -> Void
   ) async -> ChangeResult {
-    await run(items.map { (key: $0.key, size: $0.size) }, progress: progress) {
+    await Self.run(items.map { (key: $0.key, size: $0.size) }, progress: progress) {
       [repository, source] index, report in
       let item = items[index]
       if let file = item.source {
@@ -318,7 +322,7 @@ struct ObjectChanges {
     _ items: [CopyItem], deletingSources: Bool, progress: @escaping @MainActor (BatchDownloadProgress) -> Void
   ) async -> ChangeResult {
     // ponytail: one delete request per moved object; batch them if moving thousands feels slow.
-    await run(items.map { (key: $0.sourceKey, size: $0.size) }, progress: progress) {
+    await Self.run(items.map { (key: $0.sourceKey, size: $0.size) }, progress: progress) {
       [repository, source] index, _ in
       let item = items[index]
       try await repository.copyObject(
@@ -359,7 +363,7 @@ struct ObjectChanges {
 
   /// Runs `body` for each item, four at a time, reporting progress like `BatchDownloader`: failures land in
   /// `failedKeys`, cancelling starts no further items and cancels the running ones.
-  private func run(
+  static func run(
     _ items: [(key: String, size: Int64)],
     progress: @escaping @MainActor (BatchDownloadProgress) -> Void,
     _ body:

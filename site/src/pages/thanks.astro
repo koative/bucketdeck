@@ -1,0 +1,95 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import Code from '../components/Code.astro';
+import { dmg, repo } from '../data/links';
+import { supportEmail } from '../data/pro';
+---
+
+<Layout title="Your License: Bucketdeck" description="The license key of a Bucketdeck Pro purchase." noindex analytics={false}>
+  <Header />
+  <main id="main">
+    <div class="page-head on-blue thanks">
+      <h1 id="title">Your Pro license.</h1>
+      <p class="lede" id="status" role="status">There’s no order to look up here. After you buy Bucketdeck Pro, this page shows your license key.</p>
+      <noscript><p class="lede">Looking up a key needs JavaScript. Turn it on and reload this page.</p></noscript>
+      <div class="actions">
+        <a class="button" id="open" hidden>Open in Bucketdeck</a>
+        <button class="button" id="again" type="button" hidden>Try Again</button>
+        <a id="about" href="/pro/">About Bucketdeck Pro</a>
+      </div>
+    </div>
+    <section class="section on-paper" id="license" hidden aria-label="License key">
+      <div class="license">
+        <Code id="key" title="License key" text="" />
+        <p>
+          Keep it in your password manager: it works on every Mac you use yourself, and it isn’t on your receipt.
+          {supportEmail && <>If you lose it, write to <a href={`mailto:${supportEmail}`}>{supportEmail}</a> from the address you paid with.</>}
+        </p>
+        <p>Nothing opened? <a href={dmg}>Download Bucketdeck</a>, open it once and try again, or paste the key in Settings, under Pro.</p>
+      </div>
+    </section>
+    <section class="section on-paper" id="help" hidden aria-label="Help with an order">
+      <p>
+        {supportEmail
+          ? <>If you paid, write to <a href={`mailto:${supportEmail}`}>{supportEmail}</a> with the order number on your receipt, and you’ll get your key.</>
+          : <>If you paid, open an issue on <a href={`${repo}/issues`}>GitHub</a>. Issues are public, so leave out your order number and anything personal.</>}
+      </p>
+    </section>
+  </main>
+  <Footer />
+</Layout>
+
+<script>
+  import { shop } from '../data/links';
+  import { readOrder, type Order } from '../tools/order';
+  import { field } from '../tools/page';
+
+  const place = new URL(location.href);
+  let checkout = place.searchParams.get('checkout_id');
+  // The address could end up in a screenshot or a bookmark; a reload finds the order here instead.
+  if (checkout) history.replaceState(null, '', place.pathname);
+  try {
+    if (checkout) sessionStorage.setItem('checkout', checkout);
+    else checkout = sessionStorage.getItem('checkout');
+  } catch {
+    // Without storage the page still works, until it's reloaded.
+  }
+
+  const [title, status, open, again] = ['title', 'status', 'open', 'again'].map((id) => field<HTMLElement>(id));
+  const say = (text: string) => {
+    if (status.textContent !== text) status.textContent = text;
+  };
+  const answers: Record<Exclude<Order['state'], 'ready'>, string> = {
+    waiting: 'Your payment still isn’t confirmed. Try again in a few minutes. Your order is remembered while this tab is open.',
+    missing: 'The shop doesn’t know this order.',
+    refunded: 'This order was refunded, so there’s no key to show.',
+    problem: 'Your order couldn’t be looked up just now.',
+  };
+
+  let busy = false;
+  async function look() {
+    if (busy || !shop || !checkout) return;
+    busy = true;
+    say('Looking up your order…');
+    field('about').hidden = true;
+    field('help').hidden = true;
+    const order = await readOrder(shop, checkout, () => say('Your payment is being confirmed. Your key appears here as soon as it is.'));
+    busy = false;
+    const ready = order.state === 'ready';
+    const retrying = document.activeElement === again;
+    open.hidden = field('license').hidden = !ready;
+    again.hidden = ready || order.state === 'refunded';
+    field('help').hidden = ready || order.state === 'refunded';
+    field('about').hidden = order.state !== 'refunded';
+    if (order.state !== 'ready') return say(answers[order.state]);
+    title.textContent = order.name ? `Thank you, ${order.name}.` : 'Thank you.';
+    say('Your license is ready. Open it in Bucketdeck, or copy the key below.');
+    field('key').textContent = order.key;
+    open.setAttribute('href', `bucketdeck://license/${order.key}`);
+    if (retrying) open.focus();
+  }
+  again.addEventListener('click', look);
+  look();
+</script>

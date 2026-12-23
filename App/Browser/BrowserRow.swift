@@ -105,4 +105,15 @@ func countLabel(_ count: Int, _ noun: String) -> String {
 extension S3Location {
   /// The folder's name, or the bucket at its root, for UI copy like “Search All of “photos””.
   var displayName: String { prefix.split(separator: "/").last.map(String.init) ?? bucket }
+
+  /// A typed "s3://bucket/folder" meant as a folder, with the "/" people leave off; nil when it doesn't parse.
+  init?(folder text: String) {
+    guard let location = try? S3Location(text.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+      return nil
+    }
+    let prefix = location.prefix
+    let folder = prefix.isEmpty || prefix.utf8.last == UInt8(ascii: "/") ? prefix : prefix + "/"
+    guard let result = try? S3Location(bucket: location.bucket, prefix: folder) else { return nil }
+    self = result
+  }
 }

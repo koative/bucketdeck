@@ -33,6 +33,15 @@ public final class BrowseSession {
     load(location, token: nil, append: false)
   }
 
+  /// Loads the folder again, as far as it was loaded before, so nobody loses their place in a long one.
+  public func reload(profile: ConnectionProfile, credentials: S3Credentials) {
+    guard let location else { return }
+    activeTask?.cancel()
+    connection = (profile, credentials)
+    seenTokens = []
+    load(location, token: nil, append: false, atLeast: prefixes.count + objects.count)
+  }
+
   /// Loads the page after the current one with the connection given to `navigate`.
   public func loadNextPage() {
     guard let location, let token = nextToken, !isLoading else { return }
@@ -63,7 +72,7 @@ public final class BrowseSession {
     seenObjects = []
   }
 
-  private func load(_ location: S3Location, token: String?, append: Bool) {
+  private func load(_ location: S3Location, token: String?, append: Bool, atLeast: Int = 0) {
     guard let connection else { return }
     isLoading = true
     failure = nil
@@ -73,6 +82,8 @@ public final class BrowseSession {
       do {
         var token = token
         var emptyPages = 0
+        var pages: [ObjectPage] = []
+        var loaded = 0
         while true {
           let page = try await repository.listObjects(
             profile: connection.profile,
@@ -91,9 +102,17 @@ public final class BrowseSession {
               continue
             }
           }
+          pages.append(page)
+          loaded += page.prefixes.count + page.objects.count
+          if loaded < atLeast, let next {
+            token = next
+            continue
+          }
           if !append { show(location) }
-          prefixes.append(contentsOf: page.prefixes.filter { seenPrefixes.insert(Array($0.utf8)).inserted })
-          objects.append(contentsOf: page.objects.filter { seenObjects.insert($0.id).inserted })
+          for page in pages {
+            prefixes.append(contentsOf: page.prefixes.filter { seenPrefixes.insert(Array($0.utf8)).inserted })
+            objects.append(contentsOf: page.objects.filter { seenObjects.insert($0.id).inserted })
+          }
           nextToken = next
           isLoading = false
           return

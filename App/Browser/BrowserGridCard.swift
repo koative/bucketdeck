@@ -15,7 +15,8 @@ struct BrowserGrid: View {
   @State private var dropTargetID: BrowserRow.ID?
 
   nonisolated private static let minimumWidth: CGFloat = 200
-  nonisolated private static let spacing: CGFloat = 16
+  nonisolated private static let spacing: CGFloat = 14
+  private static let top = "top"
 
   var body: some View {
     let ids = rows.map(\.id)
@@ -72,6 +73,7 @@ struct BrowserGrid: View {
           columns = $0
         }
         .padding(16)
+        .id(Self.top)
 
         LoadMoreFooter(model: browser.model)
       }
@@ -103,8 +105,7 @@ struct BrowserGrid: View {
       .onCommand(#selector(NSText.selectAll(_:))) { browser.selectAll(ids) }
       // Top of the grid on navigation only; appended pages must not move the user's place.
       .onChange(of: browser.model.browser.location) {
-        guard let first = ids.first else { return }
-        withTransaction(\.disablesAnimations, true) { proxy.scrollTo(first, anchor: .top) }
+        withTransaction(\.disablesAnimations, true) { proxy.scrollTo(Self.top, anchor: .top) }
       }
       .onChange(of: browser.revealedID) { _, id in
         if let id { proxy.scrollTo(id) }
@@ -113,8 +114,8 @@ struct BrowserGrid: View {
   }
 }
 
-/// Finder icon-view look: a gray box behind the selected thumbnail and a highlighted name, accent while the grid
-/// has focus in the active window (`isEmphasized`), gray otherwise.
+/// A file's picture with its name under it. The selected card is outlined, in the accent colour while the grid has
+/// focus in the active window (`isEmphasized`), gray otherwise.
 struct BrowserGridCard: View {
   let row: BrowserRow
   let isSelected: Bool
@@ -123,17 +124,19 @@ struct BrowserGridCard: View {
 
   @State private var isHovered = false
 
-  private static let radius: CGFloat = 12
-  private static let inset: CGFloat = 4
+  private static let radius: CGFloat = 18
+  private static let inset: CGFloat = 6
 
   var body: some View {
     let box = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-    VStack(alignment: .leading, spacing: 4) {
+    // Concentric with the box: inner radius = outer radius − inset.
+    let picture = RoundedRectangle(cornerRadius: Self.radius - Self.inset, style: .continuous)
+    VStack(alignment: .leading, spacing: 8) {
       Color.clear
         .aspectRatio(4 / 3, contentMode: .fit)
         .overlay { BrowserArtwork(row: row) }
-        // Concentric with the box: inner radius = outer radius − inset.
-        .clipShape(.rect(cornerRadius: Self.radius - Self.inset, style: .continuous))
+        .clipShape(picture)
+        .overlay { picture.strokeBorder(.primary.opacity(0.08), lineWidth: 1) }
         .opacity(row.isDeleted ? 0.5 : 1)
         .overlay(alignment: .topLeading) {
           if row.isDeleted {
@@ -145,29 +148,28 @@ struct BrowserGridCard: View {
               .accessibilityHidden(true)
           }
         }
-        .padding(Self.inset)
-        .background(boxFill, in: box)
-        .overlay {
-          if isDropTarget { box.strokeBorder(Color.accentColor, lineWidth: 2) }
-        }
-      // The 4pt text inset lines the glyphs up with the artwork inside the box.
-      VStack(alignment: .leading, spacing: 2) {
+      VStack(alignment: .leading, spacing: 1) {
         Text(row.name)
-          .font(.body.weight(.medium))
-          .foregroundStyle(nameStyle)
+          .fontWeight(.medium)
+          .foregroundStyle(row.isDeleted ? .secondary : .primary)
           .lineLimit(1)
           .truncationMode(.middle)
-          .padding(.horizontal, Self.inset)
-          .padding(.vertical, 1)
-          .background(nameHighlight, in: .rect(cornerRadius: 4))
         Text(
           [row.isDeleted ? "Deleted" : nil, row.kindLabel, row.sizeLabel].compactMap { $0 }
             .joined(separator: " · ")
         )
-        .font(.caption)
+        .font(.callout)
         .foregroundStyle(.secondary)
         .lineLimit(1)
-        .padding(.horizontal, Self.inset)
+      }
+      .padding(.horizontal, 4)
+      .padding(.bottom, 4)
+    }
+    .padding(Self.inset)
+    .background(boxFill, in: box)
+    .overlay {
+      if isSelected || isDropTarget {
+        box.strokeBorder(isEmphasized || isDropTarget ? Color.accentColor : .secondary, lineWidth: 2)
       }
     }
     .contentShape(.rect)
@@ -179,21 +181,9 @@ struct BrowserGridCard: View {
   }
 
   private var boxFill: Color {
-    if isDropTarget { return Color.accentColor.opacity(0.2) }
-    if isSelected { return Color(nsColor: .unemphasizedSelectedContentBackgroundColor) }
-    return isHovered ? Color.primary.opacity(0.05) : .clear
-  }
-
-  private var nameHighlight: Color {
-    guard isSelected else { return .clear }
-    return Color(
-      nsColor: isEmphasized ? .selectedContentBackgroundColor : .unemphasizedSelectedContentBackgroundColor)
-  }
-
-  private var nameStyle: Color {
-    // The emphasized highlight is the accent colour, so the name turns white like Finder's.
-    if isSelected && isEmphasized { return .white }
-    return row.isDeleted ? .secondary : .primary
+    if isDropTarget || (isSelected && isEmphasized) { return Color.accentColor.opacity(0.18) }
+    if isSelected { return .secondary.opacity(0.18) }
+    return isHovered ? .primary.opacity(0.06) : .clear
   }
 }
 

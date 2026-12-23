@@ -4,10 +4,11 @@
   "type": "module",
   "description": "The Bucketdeck website at bucketdeck.com.",
   "scripts": {
-    "dev": "bun --bun astro dev",
-    "build": "bun --bun astro build",
+    "dev": "PANGOCAIRO_BACKEND=fontconfig bun --bun astro dev",
+    "build": "PANGOCAIRO_BACKEND=fontconfig bun --bun astro build",
     "preview": "bun --bun astro preview",
-    "check": "bun --bun astro check"
+    "check": "bun --bun astro check",
+    "test": "bun test"
   },
   "dependencies": {
     "@lucide/astro": "^1.16.0",

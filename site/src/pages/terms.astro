@@ -1,0 +1,62 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { breadcrumbs } from '../data/structured';
+import { repo } from '../data/links';
+import { checkoutURL, price, supportEmail, trialDays } from '../data/pro';
+---
+
+<Layout title="Bucketdeck Pro Terms and Refunds" description="What a Bucketdeck Pro license covers, how refunds work, and what the app can’t promise." data={[breadcrumbs([{ name: 'Pro terms', path: '/terms/' }])]}>
+  <Header />
+  <main id="main" class="on-paper">
+    <div class="page-head on-blue">
+      <h1>Pro terms</h1>
+      <p class="lede">Short, because the product is simple. These cover the Bucketdeck Pro license.</p>
+    </div>
+    <div class="doc">
+      {!checkoutURL && <p class="notice">Pro isn’t on sale yet, so these terms aren’t in force. They may change before it is.</p>}
+
+      <h2>What you get</h2>
+      <p>
+        A license for one person, for ${price}, paid once. Use it on every Mac you use yourself, at home and at work. It
+        doesn’t expire, and updates to the Pro features are included. If a team uses Pro, each person needs a license.
+      </p>
+      <p>Please don’t publish or resell your key.</p>
+
+      <h2>Trying it first</h2>
+      <p>
+        Every Pro feature works for {trialDays} days from the moment you start the trial in the app. Nothing is charged when it
+        ends, because we never asked for a card.
+      </p>
+
+      <h2>Refunds</h2>
+      <p>
+        If Pro isn’t for you, ask within 14 days of buying it and you get your money back. You don’t have to say why. This
+        comes on top of any rights the law where you live gives you.
+      </p>
+
+      <h2>The free app and its source</h2>
+      <p>
+        These terms don’t limit anything the <a href={`${repo}/blob/main/LICENSE`}>GNU GPL v3</a> allows for the source code
+        we publish under it. The code of Pro isn’t part of that source, and a license key doesn’t include it.
+      </p>
+
+      <h2>What we can’t promise</h2>
+      <p>
+        Bucketdeck changes and deletes files when you ask it to, and it copies them on a schedule if you set one up. Keep a
+        second copy of anything you can’t lose, and try a restore before you need one. Costs in the app are estimates; your
+        provider’s bill is what counts. The app comes without a warranty, and as far as the law allows, our liability is
+        limited to what you paid for the license.
+      </p>
+
+      <h2>Lost your key?</h2>
+      <p>
+        {supportEmail
+          ? <>Write to <a href={`mailto:${supportEmail}`}>{supportEmail}</a> from the address you bought it with and we’ll send it again.</>
+          : 'We’ll send it again. The address to write to will be here when Pro goes on sale.'}
+      </p>
+    </div>
+  </main>
+  <Footer />
+</Layout>

@@ -21,3 +21,6 @@ node_modules/
 
 # Private product and pricing notes
 notes/
+
+# Bucketdeck Pro lives in its own private repository, checked out here for official builds.
+/Pro/

@@ -8,6 +8,12 @@ struct BatchDownloadProgress: Equatable {
   let totalFiles: Int
   let receivedBytes: Int64
   let totalBytes: Int64
+
+  /// By bytes, or by files when every one is empty; nil while it isn't known what there is to do.
+  var fraction: Double? {
+    if totalBytes > 0 { return min(Double(receivedBytes) / Double(totalBytes), 1) }
+    return totalFiles > 0 ? Double(completedFiles) / Double(totalFiles) : nil
+  }
 }
 
 struct BatchDownloadResult {

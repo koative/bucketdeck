@@ -1,0 +1,114 @@
+---
+import { files, photoPaths, rows } from '../story/files';
+import { folders, gigabytes } from '../story/layouts';
+import { onBlue, onPale } from '../story/palette';
+import { sum } from '../story/bucket';
+import { dmg, repo } from '../data/links';
+
+const { release } = Astro.props as { release: string };
+const all = folders(files);
+const folder = (name: string) => all.find((item) => item.name === name)!;
+const [masters, photography] = [folder('masters'), folder('photography')];
+const visible = files.filter((file) => !file.hidden);
+const uploads = files.filter(({ hidden }) => hidden === 'upload');
+const versions = files.filter(({ hidden }) => hidden === 'version');
+// Amazon S3 Standard in Frankfurt, as the app shows it for the sample bucket.
+const monthly = (list: typeof files) => ((sum(list) / 2 ** 30) * 0.0245).toFixed(2);
+const words: Record<string, string> = { image: 'Images', video: 'Videos', audio: 'Audio', archive: 'Archives', document: 'Documents', other: 'Projects' };
+const legend = (colors: Record<string, string>) => Object.entries(colors).map(([kind, color]) => ({ name: words[kind], color }));
+---
+
+<div class="story" id="story">
+  <div class="stage-track"><div class="stage"><canvas aria-hidden="true"></canvas></div></div>
+
+  <section class="hero on-blue" aria-labelledby="hero-title">
+    <h1 id="hero-title">The S3 browser for people who live in buckets.</h1>
+    <p class="lede">
+      Browse, preview, share and restore files in Amazon S3, Cloudflare R2, MinIO and other S3‑compatible storage. A
+      native Mac app that stays read-only until you allow changes.
+    </p>
+    <div class="actions">
+      <a class="button" href={dmg}>Download for macOS</a>
+      <a href={repo}>View on GitHub</a>
+    </div>
+    <p class="fine">{release} · Free · Open source, except Pro · macOS 26 or later · Signed and notarized</p>
+    <noscript><img src="/story/bucket.svg" alt="" width="1200" height="760" /></noscript>
+  </section>
+
+  <section class="chapter on-deep" data-scene="1" aria-labelledby="keys-title">
+    <div class="words">
+      <h2 id="keys-title">S3 only knows keys.</h2>
+      <p class="lede">
+        This bucket has {visible.length} of them, in byte order. No folders, no pictures, and nothing to say which one the
+        client is waiting for.
+      </p>
+    </div>
+  </section>
+
+  <section class="chapter on-blue" data-scene="2" aria-labelledby="folders-title">
+    <div class="words high">
+      <h2 id="folders-title">Bucketdeck shows folders.</h2>
+      <p class="lede">
+        The same {visible.length} files, one tile each. Open them, drag them, rename them and move them as you would in
+        Finder.
+      </p>
+      <ul class="key">{legend(onBlue).map(({ name, color }) => <li style={`--kind: ${color}`}>{name}</li>)}</ul>
+      <noscript><img src="/story/folders.svg" alt="" width="1200" height="760" /></noscript>
+    </div>
+  </section>
+
+  <section class="chapter on-pale" data-scene="3" aria-labelledby="photos-title">
+    <div class="words">
+      <h2 id="photos-title">And what’s in them.</h2>
+      <p class="lede">
+        Photos and videos get thumbnails. Everything else opens in Quick Look with the space bar, straight from the bucket.
+      </p>
+      <p class="lede">Found it? Send a link that expires when you say.</p>
+    </div>
+  </section>
+
+  <section class="chapter on-pale" data-scene="4" aria-labelledby="sizes-title">
+    <div class="words">
+      <h2 id="sizes-title">Sorted by size, it’s another bucket.</h2>
+      <p class="lede">
+        Photography has {photography.files.length} files and {gigabytes(photography.bytes)}. Masters has {masters.files.length} files
+        and {gigabytes(masters.bytes)}. Storage Overview draws this map for any bucket or folder.
+      </p>
+      <ul class="key">{legend(onPale).map(({ name, color }) => <li style={`--kind: ${color}`}>{name}</li>)}</ul>
+      <noscript><img src="/story/sizes.svg" alt="" width="1200" height="760" /></noscript>
+    </div>
+  </section>
+
+  <section class="chapter on-pale" data-scene="5" aria-labelledby="hidden-title">
+    <div class="words">
+      <h2 id="hidden-title">Your folders say {gigabytes(sum(visible))}. Your bill says {gigabytes(sum(files))}.</h2>
+      <p class="lede">
+        {uploads.length === 3 ? 'Three' : uploads.length} uploads that never finished and {versions.length} earlier versions cost
+        ${monthly([...uploads, ...versions])} a month, and no folder shows them. <a href="/pro/">Cost Insights in Pro</a> does.
+      </p>
+      <ul class="key"><li class="unseen">Stored and billed, but in no folder</li></ul>
+      <p class="fine">At Amazon’s list price for Frankfurt. <a href="/s3-cost-calculator/">What does your bucket cost?</a></p>
+      <noscript><img src="/story/hidden.svg" alt="" width="1200" height="760" /></noscript>
+    </div>
+  </section>
+
+  <section class="chapter flight on-blue" data-scene="6" aria-labelledby="flight-title">
+    <div class="words centre">
+      <h2 id="flight-title">Then take it anywhere.</h2>
+      <p class="lede">
+        Pro copies a folder or a whole bucket from one provider to another, with its types and metadata. Stop it when you
+        like: it picks up where it left off.
+      </p>
+      <noscript><img src="/story/copy.svg" alt="" width="1200" height="760" /></noscript>
+    </div>
+    <div data-scene="7" style="height: 1px; margin-top: 88vh"></div>
+  </section>
+
+  <script type="application/json" id="bucket" is:inline set:html={JSON.stringify({ rows, pictures: photoPaths.map((_, index) => `/story/photo-${index}.webp`) })} />
+  <script>
+    import { startStory } from '../story/canvas';
+
+    const { rows, pictures } = JSON.parse(document.getElementById('bucket')!.textContent!);
+    startStory(document.querySelector<HTMLCanvasElement>('.stage canvas')!, rows, '/story/sprite.webp', pictures);
+  </script>
+</div>

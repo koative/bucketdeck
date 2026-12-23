@@ -1,108 +1,120 @@
 ---
-import { getImage } from 'astro:assets';
 import Layout from '../layouts/Layout.astro';
-import {
-  ArrowDownUp,
-  ArrowUpRight,
-  Check,
-  Command,
-  Download,
-  Eye,
-  FolderSync,
-  KeyRound,
-  Link,
-  Search,
-  ShieldCheck,
-  SquareDashedMousePointer,
-  Timer,
-} from '@lucide/astro';
-import icon from '../../../brand/app-icon/bucketdeck-256.png';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import Price from '../components/Price.astro';
+import Shot from '../components/Shot.astro';
+import Story from '../components/Story.astro';
+import { ArrowRight } from '@lucide/astro';
+import { Image } from 'astro:assets';
 import gridShot from '../../../docs/media/browser-grid.png';
-import listDetailShot from '../assets/list-detail.png';
 import gridPhoneShot from '../assets/grid-phone.png';
-import overviewPhoneShot from '../assets/overview-phone.png';
 import overviewShot from '../../../docs/media/storage-overview.png';
 import restoreShot from '../assets/job-restore.png';
 import shareShot from '../assets/job-share.png';
 import compareShot from '../assets/job-compare.png';
-
-// Screenshots keep the window's own transparent corners; WebP at 1x and 2x keeps that alpha.
-const webp = (src: ImageMetadata, width: number) =>
-  getImage({ src, format: 'webp', width, densities: [1, 2], quality: 88 });
-const [grid, gridPhone, listDetail, overview, overviewPhone, restore, share, compare] = await Promise.all([
-  webp(gridShot, 1100),
-  webp(gridPhoneShot, 690),
-  webp(listDetailShot, 1014),
-  webp(overviewShot, 600),
-  webp(overviewPhoneShot, 459),
-  webp(restoreShot, 600),
-  webp(shareShot, 600),
-  webp(compareShot, 600),
-]);
-
-const site = 'https://bucketdeck.com/';
-const repo = 'https://github.com/koative/bucketdeck';
-const dmg = `${repo}/releases/latest/download/Bucketdeck-macOS.dmg`;
-const docs = `${repo}/blob/main/docs`;
+import costShot from '../../../docs/media/cost-insights.png';
+import costPhoneShot from '../assets/cost-phone.png';
+import quickShareShot from '../assets/pro-quick-share.png';
+import copyShot from '../assets/pro-copy.png';
+import backupsShot from '../assets/pro-backups.png';
+import { dmg, docs, repo, site } from '../data/links';
+import { appStoreURL } from '../data/mobile';
+import { checkoutURL, price, trialDays } from '../data/pro';
+import { releases } from '../data/releases';
+import { faqPage } from '../data/structured';
+import { tools } from '../data/tools';
 
 // The label shows the newest published release; if GitHub can't be reached at build time
 // it says "Latest release" rather than guessing from an unreleased project.yml.
-let version: string | null = null;
-try {
-  const response = await fetch(`https://api.github.com/repos/koative/bucketdeck/releases/latest`, {
-    headers: {
-      Accept: 'application/vnd.github+json',
-      ...(process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}),
-    },
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (response.ok) version = ((await response.json()) as { tag_name: string }).tag_name.replace(/^v/, '');
-} catch {}
+const version = (await releases())[0]?.tag_name.replace(/^v/, '') ?? null;
 const release = version ? `Version ${version}` : 'Latest release';
 
-// The everyday S3 jobs a web console makes slow, each shown in a real window.
 const jobs = [
   {
     title: 'Bring back the file someone deleted.',
-    text: 'On a versioned bucket, Show Deleted Files lists what’s gone and Restore puts it back. Each file’s history opens in the Info panel, and Browse As Of shows a folder as it was on any date.',
-    image: restore,
-    alt: 'Show Deleted Files in a campaign folder: two deleted photos marked with a trash icon, and the Info panel showing the selected photo as deleted with its version history.',
+    text: 'On a versioned bucket, Show Deleted Files lists what’s gone and Restore puts it back. Browse As Of shows a folder as it was on any date.',
+    image: restoreShot, width: 900, hue: 'violet', shift: 0,
+    alt: 'Show Deleted Files in a campaign folder: two deleted photos marked with a trash icon, and the Info panel showing the selected photo as deleted.',
   },
   {
     title: 'Send a link that expires on its own.',
-    text: 'Create a presigned link that works for 15 minutes up to 7 days. It’s signed on your Mac, so no server sees your keys. Copy it, share it, or scan its QR code with your phone.',
-    image: share,
+    text: 'From 15 minutes to 7 days, signed on your Mac, so no server sees your keys. Copy it, share it, or scan its QR code.',
+    image: shareShot, width: 860, hue: 'teal', shift: -196, narrow: true,
     alt: 'The Share Link sheet for a photo: a link that expires in one day, Copy Link and Share buttons, and a QR code for the link.',
   },
   {
-    title: 'See what’s filling the bucket.',
-    text: 'Storage Overview draws any bucket or folder as a treemap by size and kind, with its storage classes and largest files, so two weeks of database backups stand out at a glance.',
-    image: overview,
-    phone: overviewPhone,
-    alt: 'Storage Overview of a whole bucket, 13.5 GB in 3,287 objects: a treemap of its folders with backups taking 76%, its storage class, and the largest files.',
-  },
-  {
     title: 'Check a local copy against S3.',
-    text: 'Compare with Local Folder matches files by path, size and checksum, then updates S3 or your Mac with only what’s new or changed. Nothing is deleted on either side.',
-    image: compare,
+    text: 'Compare matches files by path, size and checksum, then sends only what’s new or changed, either way. It never deletes.',
+    image: compareShot, width: 760, hue: 'amber', shift: 0, narrow: true,
     alt: 'Compare with Local Folder: 17 files compared, filters for size differs, missing in S3, only in S3 and identical, and Update S3 and Update Mac buttons.',
   },
+  {
+    title: 'See what’s filling the bucket.',
+    text: 'The map you just scrolled through, live, for any bucket or folder. It shows the kinds of files inside, their storage classes and the largest ones.',
+    image: overviewShot, width: 850, hue: 'indigo', shift: 0,
+    alt: 'Storage Overview of a whole bucket, 616.68 GB in 356 objects: a treemap of its folders colored by the kinds of files inside, mostly video, next to its storage class and the largest files.',
+  },
 ];
 
-const native = [
-  { Icon: Eye, title: 'Quick Look', text: 'Press Space or ⌘Y to Quick Look images, video and documents straight from the bucket.' },
-  { Icon: Search, title: 'Spotlight and Shortcuts', text: 'Favorite folders show up in Spotlight. App Intents open locations and copy share links.' },
-  { Icon: Link, title: 's3:// links', text: 'Open s3:// links from any app, or paste an S3 console URL into Go to Location.' },
-  { Icon: Command, title: 'Keyboard first', text: '⌘1 and ⌘2 switch grid and list, ⌘↑ goes up a folder, ⌘F finds, ⌥⌘I shows Info.' },
-  { Icon: SquareDashedMousePointer, title: 'Selection you know', text: '⌘A, ⇧-click and ⌘-click in grid and list. Drag files straight out to Finder.' },
-  { Icon: ArrowDownUp, title: 'Transfers', text: 'Files, selections and whole folders up and down side by side, with progress and cancel. Large files go in parts.' },
+const pro = [
+  {
+    title: 'Know what every folder costs.',
+    text: 'Cost Insights prices each folder at your provider’s public rate, finds unfinished uploads and earlier versions, and shows what colder storage would save.',
+    image: costShot, phone: costPhoneShot, width: 760,
+    alt: 'Cost Insights for a sample bucket: $14.07 a month, the price of each folder, 70.3 GB of uploads that never finished costing $1.60 a month, 45.31 GB of earlier versions costing $1.03, and a saving of $9.19 a month from Glacier Instant Retrieval.',
+  },
+  {
+    title: 'Drop a file on the menu bar. Paste its link.',
+    text: 'Quick Share uploads it to your bucket and puts the link on your clipboard, on your own domain or signed to expire.',
+    image: quickShareShot, width: 346,
+    alt: 'The Quick Share menu bar window: a drop area, a button to share the clipboard, and three recently shared files with copy link buttons.',
+  },
+  {
+    title: 'Change providers without a script.',
+    text: 'Copy a folder from Amazon S3 to R2, or from MinIO to anywhere, with its types, metadata and tags.',
+    image: copyShot, width: 540,
+    alt: 'Copying the masters folder to another connection: the connection, the folder, and what to do with files that already exist there.',
+  },
+  {
+    title: 'Back up to storage you own.',
+    text: 'Every hour, day or week, what’s new in a folder on your Mac goes to your bucket. A file you delete here stays there.',
+    image: backupsShot, width: 760,
+    alt: 'The Backups window with three folders on hourly, daily and weekly schedules, each with its last run and the number of files copied.',
+  },
 ];
 
-const providers = [
+// Portrait screens of the iPhone app; the section shows the ones that exist.
+const screens = import.meta.glob<{ default: ImageMetadata }>('../../../docs/media/ios/*.png', { eager: true });
+const phone = [
+  { file: 'home', caption: 'All your buckets', alt: 'The Buckets screen on iPhone: pinned folders, then two buckets as colored cards with their size, number of files and monthly cost.' },
+  { file: 'folder', caption: 'Folders with real thumbnails', alt: 'A campaign folder on iPhone, a grid of colorful product shots and two films.' },
+  { file: 'preview', caption: 'Swipe through what’s inside', alt: 'A picture from the bucket, full screen on iPhone: a lamp, a speaker and a radio on a blue set. Below it are buttons to share it, copy a link, see its details and delete it.' },
+  { file: 'share', caption: 'A link before you’ve sat down', alt: 'Share as Link on iPhone: a QR code, a choice from 15 minutes to 7 days, and a Copy Link button.' },
+  { file: 'insights', caption: 'What it all costs', alt: 'What a bucket costs, on iPhone: $14.07 a month, about $168.85 a year, the price of each folder, and $1.60 for uploads that never finished.' },
+].flatMap((screen) => {
+  const image = screens[`../../../docs/media/ios/${screen.file}.png`]?.default;
+  return image ? [{ ...screen, image }] : [];
+});
+
+// The icon's three cards, holding files from the sample bucket.
+const photos = import.meta.glob<{ default: ImageMetadata }>('../../../docs/demo-assets/studio/*.jpg', { eager: true });
+const card = (name: string) => photos[`../../../docs/demo-assets/studio/aw26-${name}.jpg`].default;
+
+const keys = [
+  { caps: ['⌘', 'K'], text: 'Go to any bucket, folder or command' },
+  { caps: ['Space'], text: 'Quick Look at images, videos and documents' },
+  { caps: ['⌘', 'F'], text: 'Find a file, in this folder or the whole bucket' },
+  { caps: ['⌥', '⌘', 'I'], text: 'Info: size, metadata, tags and versions' },
+  { caps: ['⌘', '↑'], text: 'Go up, as in Finder' },
+  { caps: ['s3://'], text: 'Links open in Bucketdeck from any app' },
+];
+
+const evidence = [
   { name: 'Amazon S3', status: 'Tested', note: 'Browsing, the full write round trip, version history and restore pass live tests.' },
-  { name: 'Cloudflare R2', status: 'Tested', note: 'Browsing and the full write round trip pass live tests. R2 has no tagging or versioning.' },
+  { name: 'Cloudflare R2', path: '/cloudflare-r2-mac/', status: 'Tested', note: 'Browsing and the full write round trip pass live tests. R2 has no tagging or versioning.' },
   { name: 'Garage 2.4.1', status: 'Tested', note: 'Browsing and the full write round trip pass live tests.' },
-  { name: 'MinIO, RustFS and SeaweedFS', status: 'Tested', note: 'Browsing and the full write round trip pass live tests on each.' },
+  { name: 'MinIO, RustFS and SeaweedFS', path: '/minio-mac/', status: 'Tested', note: 'Browsing and the full write round trip pass live tests on each.' },
   { name: 'Adobe S3Mock', status: 'Tested', note: 'The write round trip passes.' },
   { name: 'Ceph, Backblaze B2, Wasabi and others', status: 'Not yet tested', note: 'No live result yet.' },
 ];
@@ -110,7 +122,11 @@ const providers = [
 const faq = [
   {
     q: 'Is Bucketdeck free?',
-    a: 'Yes. Bucketdeck is free and open source under the GNU GPL v3. Every release is signed with a Developer ID and notarized by Apple.',
+    a: `Yes. Browsing, previews, uploads, downloads, share links, versions, Storage Overview and Compare are free, with no limits and no account. Bucketdeck Pro is a separate one-time purchase of $${price} that adds Quick Share, Cost Insights, copying between providers and scheduled backups.`,
+  },
+  {
+    q: 'Is Pro a subscription?',
+    a: `No. You pay $${price} once. The license works offline and doesn’t expire. You can try everything in Pro for ${trialDays} days first; the trial starts inside the app and doesn’t ask for an account or a card.`,
   },
   {
     q: 'Wasn’t this called OpenBucket?',
@@ -134,7 +150,11 @@ const faq = [
   },
   {
     q: 'Does it mount buckets in Finder or sync them?',
-    a: 'No. Bucketdeck is a browser: it doesn’t mount buckets or sync in the background. Compare with Local Folder updates S3 or your Mac once, when you ask.',
+    a: 'It doesn’t mount buckets. Compare with Local Folder updates S3 or your Mac once, when you ask. With Pro, Scheduled Backups send what’s new in a folder on your Mac to a bucket every hour, day or week while Bucketdeck is open. They only go one way.',
+  },
+  {
+    q: 'Can I look around without connecting anything?',
+    a: 'Yes. Choose the sample files on the welcome screen. They live in your Mac’s memory, so you can upload, delete, restore and try every Pro feature without an S3 account.',
   },
   {
     q: 'Which Macs does it run on?',
@@ -146,7 +166,7 @@ const faq = [
   },
 ];
 
-const structuredData = [
+const data = [
   {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
@@ -154,175 +174,188 @@ const structuredData = [
     description: 'A native macOS app for Amazon S3 and S3-compatible storage.',
     url: site,
     downloadUrl: dmg,
-    image: new URL('/og.png', site).href,
+    image: new URL('/og/home.png', site).href,
     applicationCategory: 'DeveloperApplication',
     operatingSystem: 'macOS 26 or later',
     ...(version ? { softwareVersion: version } : {}),
     license: 'https://www.gnu.org/licenses/gpl-3.0.html',
-    isAccessibleForFree: true,
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    offers: [
+      { '@type': 'Offer', name: 'Bucketdeck', price: '0', priceCurrency: 'USD' },
+      ...(checkoutURL ? [{ '@type': 'Offer', name: 'Bucketdeck Pro', price: String(price), priceCurrency: 'USD', url: new URL('/pro/', site).href }] : []),
+    ],
     publisher: { '@type': 'Organization', '@id': 'https://koative.com/#org', name: 'koative', url: 'https://koative.com/' },
   },
-  {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: faq.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
-  },
+  faqPage(faq),
 ];
 ---
 
-<Layout>
-  <script slot="head" type="application/ld+json" set:html={JSON.stringify(structuredData)} />
-  <header class="nav">
-    <div class="nav-inner">
-      <a class="brand" href="/">
-        <img src={icon.src} alt="" width="32" height="32" />
-        Bucketdeck
-      </a>
-      <nav aria-label="Sections">
-        <a href="#features">Features</a>
-        <a href="#storage">Compatibility</a>
-        <a href="#security">Security</a>
-        <a href="#faq">FAQ</a>
-        <a href={repo}>GitHub</a>
-      </nav>
-      <a class="pill pill-small" href={dmg}>Download</a>
-    </div>
-  </header>
+<Layout
+  title="Bucketdeck: Free, Native S3 Browser for Mac"
+  description="A free, open-source S3 browser for Mac. Browse, preview, share and restore files in Amazon S3, Cloudflare R2, MinIO and other S3-compatible storage."
+  data={data}
+>
+  <Header />
 
   <main id="main">
-    <section class="hero" aria-labelledby="hero-title">
-      <img class="hero-icon" src={icon.src} alt="Bucketdeck app icon" width="128" height="128" />
-      <h1 id="hero-title">The S3 browser for people<br />who live in buckets.</h1>
-      <p class="lede">
-        Browse, preview, share and restore files in Amazon S3, MinIO and other S3‑compatible storage, in a native
-        Mac app that stays read-only until you allow changes.
-      </p>
-      <div class="actions">
-        <a class="pill" href={dmg}><Download size={19} stroke-width={2.2} /> Download for macOS</a>
-        <a class="text-link" href={repo}>View on GitHub <ArrowUpRight size={17} /></a>
+    <Story release={release} />
+
+    <section class="section proof" aria-labelledby="proof-title">
+      <div class="section-head">
+        <h2 id="proof-title">You’ve seen this bucket. Now see the app.</h2>
+        <p class="lede">
+          Every tile above is a file in the sample bucket that comes with Bucketdeck. Open it from the welcome screen and
+          try everything, without an S3 account.
+        </p>
       </div>
-      <p class="fine">{release} · Free and open source · macOS 26 or later · Signed and notarized</p>
-      <p class="fine trust">Live-tested with Amazon S3, Cloudflare R2, Garage, MinIO, RustFS and SeaweedFS</p>
-      <figure class="window hero-window">
-        <picture>
-          <source media="(max-width: 734px)" srcset={gridPhone.srcSet.attribute} width={gridPhone.attributes.width} height={gridPhone.attributes.height} />
-          <img src={grid.src} srcset={grid.srcSet.attribute} width={grid.attributes.width} height={grid.attributes.height} alt="Bucketdeck in grid view: an outdoor brand's autumn campaign folder with photo and video thumbnails, and the Info panel showing the selected photo's S3 URI, size, ETag and dimensions." fetchpriority="high" />
-        </picture>
-        <figcaption>A real Bucketdeck window, connected to a local Garage bucket of demo files.</figcaption>
+      <figure class="window">
+        <Shot src={gridShot} width={1360} phone={gridPhoneShot} alt="Bucketdeck in grid view: a design brand’s autumn campaign folder as a grid of large, colorful product shots. A picture of violet headphones is selected, and the Info panel shows its S3 URI, size, storage class, metadata and tags." />
       </figure>
     </section>
 
-    <section class="band" id="features" aria-labelledby="jobs-title">
+    <section class="section on-pale" id="features" aria-labelledby="jobs-title" style="padding-top: 0">
       <div class="section-head">
-        <h2 id="jobs-title">The S3 jobs a web console makes slow.<br /><span>A few clicks on your Mac.</span></h2>
+        <h2 id="jobs-title">The S3 jobs a web console makes slow.</h2>
       </div>
       <div class="jobs">
-        {jobs.map(({ title, text, image, phone, alt }) => (
-          <article class="job">
+        {jobs.map(({ title, text, image, width, hue, shift, narrow, alt }) => (
+          <article class:list={['job', hue, { narrow }]} style={`--hue: var(--${hue})`}>
             <div class="job-text">
               <h3>{title}</h3>
               <p>{text}</p>
             </div>
-            <figure class="window job-shot">
-              <picture>
-                {phone && <source media="(max-width: 734px)" srcset={phone.srcSet.attribute} width={phone.attributes.width} height={phone.attributes.height} />}
-                <img src={image.src} srcset={image.srcSet.attribute} width={image.attributes.width} height={image.attributes.height} alt={alt} loading="lazy" />
-              </picture>
+            <figure class="window" style={shift ? `margin-left: ${shift}px` : undefined}>
+              <Shot src={image} width={width} alt={alt} />
             </figure>
           </article>
         ))}
       </div>
-      <p class="fine jobs-note">Real Bucketdeck windows, connected to local Garage and MinIO servers with demo files.</p>
+      <p class="fine jobs-note">Real Bucketdeck windows. All four are in the free app.</p>
     </section>
 
-    <section class="plain" id="storage" aria-labelledby="storage-title">
+    <section class="section on-paper" id="mac" aria-labelledby="mac-title">
       <div class="split">
-        <div>
-          <h2 id="storage-title">Amazon S3, and the S3 storage you run yourself.</h2>
-          <ul class="checks">
-            <li><Check size={18} stroke-width={2.4} />Pick Amazon S3, Cloudflare R2, Backblaze B2, Wasabi, DigitalOcean Spaces or Hetzner, and the endpoint fills in from your region.</li>
-            <li><Check size={18} stroke-width={2.4} />Custom HTTP or HTTPS endpoints, with path-style or virtual-host addressing and your region.</li>
-            <li><Check size={18} stroke-width={2.4} />Access keys with an optional session token, or a named AWS CLI profile, including roles and IAM Identity Center.</li>
-            <li><Check size={18} stroke-width={2.4} />Open a bucket you know even when your key can't list every bucket, and start in any folder.</li>
-          </ul>
+        <div class="split-head">
+          <h2 id="mac-title">Your hands already know it.</h2>
+          <p class="lede">
+            Bucketdeck is SwiftUI, not a web page in a window. Drag files out to Finder, find favorite folders in Spotlight,
+            and build Shortcuts that copy a share link.
+          </p>
         </div>
-        <div class="status" role="region" aria-labelledby="status-title">
-          <h3 id="status-title">Where it's been tested</h3>
-          <dl>
-            {providers.map(({ name, status, note }) => (
-              <div>
-                <dt>{name}</dt>
-                <dd class:list={['badge', status.toLowerCase().replaceAll(' ', '-')]}>{status}</dd>
-                <dd class="note">{note}</dd>
-              </div>
+        <ul class="keys" style="grid-template-columns: minmax(0, 1fr)">
+          {keys.map(({ caps, text }) => (
+            <li><span class="caps">{caps.map((cap) => <kbd>{cap}</kbd>)}</span><span>{text}</span></li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <section class="section on-deep" id="phone" aria-labelledby="phone-title">
+      <div class="phone">
+        <div class="section-head">
+          <h2 id="phone-title">{appStoreURL ? 'Your buckets, on iPhone and iPad.' : 'Next stop: iPhone and iPad.'}</h2>
+          <p class="lede">
+            {appStoreURL
+              ? 'Browse, preview, share and see what it costs, in an app made for the phone.'
+              : 'We’re building a native app for both: browse, preview, share and see what it costs. It isn’t out yet. The changelog will say when it is.'}
+          </p>
+          <div class="actions">
+            {appStoreURL ? <a class="button" href={appStoreURL}>Get it on the App Store</a> : <a href="/changelog/">Read the changelog</a>}
+          </div>
+        </div>
+        {phone.length > 0 && (
+          <div class="phones" tabindex="0" role="region" aria-label="Screens of the iPhone app">
+            {phone.map(({ image, caption, alt }) => (
+              <figure>
+                <Shot src={image} width={402} alt={alt} />
+                <figcaption>{caption}</figcaption>
+              </figure>
             ))}
-          </dl>
-          <a class="text-link" href={`${docs}/compatibility.md`}>Compatibility details <ArrowUpRight size={16} /></a>
+          </div>
+        )}
+      </div>
+    </section>
+
+    <section class="section on-pale" id="pro" aria-labelledby="pro-title">
+      <div class="pro-grid">
+        <div class="pro-side">
+          <h2 id="pro-title">Pro, for when buckets are part of the job.</h2>
+          <Price linked />
+        </div>
+        <div class="pro-list">
+          {pro.map(({ title, text, image, phone, width, alt }) => (
+            <article class="pro-item">
+              <h3>{title}</h3>
+              <p>{text}</p>
+              <figure class="window"><Shot src={image} phone={phone} phoneWidth={630} width={width} alt={alt} /></figure>
+            </article>
+          ))}
         </div>
       </div>
     </section>
 
-    <section class="band" id="mac" aria-labelledby="native-title">
-      <div class="section-head">
-        <h2 id="native-title">Made for the Mac.<br /><span>Not a web console in a window.</span></h2>
-        <p class="lede">Bucketdeck uses SwiftUI and the macOS 26 look, and it works with the parts of macOS you already know.</p>
+    <section class="section on-paper" id="storage" aria-labelledby="storage-title">
+      <div class="split">
+        <div class="split-head">
+          <h2 id="storage-title">Tested, not just “compatible”.</h2>
+          <p class="lede">
+            Pick a service and the endpoint fills in from your region, or enter your own. Sign in with access keys or an AWS
+            CLI profile, including roles and IAM Identity Center.
+          </p>
+          <p><a href={`${docs}/compatibility.md`}>What was tested, and how</a></p>
+        </div>
+        <table class="evidence">
+          <thead class="sr-only"><tr><th scope="col">Service</th><th scope="col">Result</th><th scope="col">Details</th></tr></thead>
+          <tbody>
+            {evidence.map(({ name, path, status, note }) => (
+              <tr>
+                <th scope="row">{path ? <a href={path}>{name}</a> : name}</th>
+                <td class:list={['state', status === 'Tested' ? 'tested' : 'not-yet']}>{status}</td>
+                <td>{note}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
-      <ul class="facts">
-        {native.map(({ Icon, title, text }) => (
-          <li>
-            <Icon size={28} stroke-width={1.7} />
-            <h3>{title}</h3>
-            <p>{text}</p>
-          </li>
+    </section>
+
+    <section class="section on-deep" id="security" aria-labelledby="security-title">
+      <div class="section-head" style="margin-bottom: 0">
+        <h2 id="security-title">Read-only until you say so.</h2>
+        <p class="lede">
+          Uploads, moves, renames and deletes appear only after you turn on Allow changes for a connection, and Bucketdeck
+          checks the setting again before each change.
+        </p>
+        <p><a href={`${docs}/security.md`}>How Bucketdeck handles your data</a></p>
+      </div>
+      <ul class="promises">
+        <li>
+          <h3>Keys stay in Keychain</h3>
+          <p>Connection settings hold only a reference to your credentials. There’s no account, no telemetry and no server of ours.</p>
+        </li>
+        <li>
+          <h3>Updates never delete</h3>
+          <p>Compare sends new and changed files only. A file it replaces on your Mac goes to the Trash.</p>
+        </li>
+        <li>
+          <h3>Open to read</h3>
+          <p>The free app is licensed under the GNU GPL v3. Every release is signed, notarized and published with its SHA-256 checksum. <a href={repo}>Read the source</a>.</p>
+        </li>
+      </ul>
+    </section>
+
+    <section class="section on-blue" id="tools" aria-labelledby="tools-title">
+      <div class="section-head">
+        <h2 id="tools-title">Free S3 tools, no app needed.</h2>
+        <p class="lede">They run in your browser. What you type or drop on them isn’t sent anywhere.</p>
+      </div>
+      <ul class="tool-list">
+        {tools.map(({ path, name, text }) => (
+          <li><a href={path}><strong>{name}</strong><span>{text}</span><ArrowRight size={28} stroke-width={2.2} /></a></li>
         ))}
       </ul>
-      <figure class="window detail">
-        <img src={listDetail.src} srcset={listDetail.srcSet.attribute} width={listDetail.attributes.width} height={listDetail.attributes.height} alt="List view up close: the campaign's photos, videos, ZIP and PDF with name, size, modified and kind columns, and the Info panel's preview, Download and Share buttons." loading="lazy" />
-      </figure>
     </section>
 
-    <section class="dark" id="security" aria-labelledby="security-title">
-      <ShieldCheck class="dark-mark" size={44} stroke-width={1.5} />
-      <h2 id="security-title">Read-only until you say so.</h2>
-      <p class="lede">
-        Every connection starts read-only. Uploads, moves, renames and deletes appear only after you turn on
-        Allow changes for that connection, and Bucketdeck checks the setting again before each change.
-      </p>
-      <ul class="trio">
-        <li>
-          <KeyRound size={26} stroke-width={1.7} />
-          <h3>Keys stay in Keychain</h3>
-          <p>Connection settings hold only a reference to your credentials.</p>
-        </li>
-        <li>
-          <FolderSync size={26} stroke-width={1.7} />
-          <h3>Updates never delete</h3>
-          <p>Compare updates new and changed files only. A replaced file on your Mac goes to the Trash.</p>
-        </li>
-        <li>
-          <Timer size={26} stroke-width={1.7} />
-          <h3>Links expire</h3>
-          <p>Share links are signed on your Mac and stop working after the time you choose.</p>
-        </li>
-      </ul>
-      <a class="text-link" href={`${docs}/security.md`}>How Bucketdeck handles your data <ArrowUpRight size={16} /></a>
-    </section>
-
-    <section class="plain open" aria-labelledby="open-title">
-      <h2 id="open-title">Free and open source.</h2>
-      <p class="lede">
-        Bucketdeck is licensed under the GNU GPL v3 and built in the open with Swift 6, SwiftUI and Soto. Every release is signed
-        with a Developer ID, notarized by Apple, and published with its SHA-256 checksum.
-      </p>
-      <div class="actions">
-        <a class="text-link" href={repo}>Source code <ArrowUpRight size={17} /></a>
-        <a class="text-link" href={`${repo}/releases`}>Release notes <ArrowUpRight size={17} /></a>
-        <a class="text-link" href={`${repo}/blob/main/CONTRIBUTING.md`}>Contribute <ArrowUpRight size={17} /></a>
-      </div>
-    </section>
-
-    <section class="band" id="faq" aria-labelledby="faq-title">
+    <section class="section on-pale" id="faq" aria-labelledby="faq-title">
       <div class="section-head">
         <h2 id="faq-title">Questions, answered.</h2>
       </div>
@@ -336,26 +369,20 @@ const structuredData = [
       </div>
     </section>
 
-    <section class="get" aria-labelledby="get-title">
-      <img src={icon.src} alt="" width="108" height="108" loading="lazy" />
-      <h2 id="get-title">Get Bucketdeck.</h2>
-      <a class="pill" href={dmg}><Download size={19} stroke-width={2.2} /> Download for macOS</a>
-      <p class="brew">Or with Homebrew: <code>brew install --cask koative/tap/bucketdeck</code></p>
-      <p class="fine">{release} · Free and open source · Issues and ideas on <a href={`${repo}/issues`}>GitHub</a></p>
+    <section class="close" aria-labelledby="get-title">
+      <div class="close-icon">
+        <div class="close-card" style="--card: #ff5c54; --turn: -17deg"><Image src={card('arches')} alt="" width={404} height={610} fit="cover" densities={[1, 2]} /></div>
+        <div class="close-card" style="--card: #ffb31a; --turn: 17deg"><Image src={card('vases')} alt="" width={404} height={610} fit="cover" densities={[1, 2]} /></div>
+        <div class="close-card" style="--card: #7d45f5"><Image src={card('headphones')} alt="" width={404} height={610} fit="cover" densities={[1, 2]} /></div>
+        <div class="close-bucket on-blue">
+        <h2 id="get-title">Get Bucketdeck.</h2>
+        <p class="lede">Nothing you can do in the free app will move into Pro.</p>
+        <a class="button" href={dmg}>Download for macOS</a>
+        <p class="fine brew">Or with Homebrew: <code>brew install <span style="white-space: nowrap">--cask</span> koative/tap/bucketdeck</code></p>
+        </div>
+      </div>
     </section>
   </main>
 
-  <footer class="footer">
-    <div class="footer-inner">
-      <p>Made by <a href="https://koative.com/">koative</a>. Released under the GNU GPL v3.</p>
-      <nav aria-label="Footer">
-        <a href={repo}>GitHub</a>
-        <a href={`${repo}/releases`}>Releases</a>
-        <a href={`${docs}/compatibility.md`}>Compatibility</a>
-        <a href={`${docs}/security.md`}>Security</a>
-        <a href="https://openmacapps.com/">More open-source Mac apps</a>
-      </nav>
-      <p class="legal">Amazon S3 is a trademark of Amazon.com, Inc. Mac and macOS are trademarks of Apple Inc. Bucketdeck is not affiliated with Amazon or Apple.</p>
-    </div>
-  </footer>
+  <Footer />
 </Layout>

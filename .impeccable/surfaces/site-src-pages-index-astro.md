@@ -2,23 +2,23 @@
 version: 1
 slug: "site-src-pages-index-astro"
 primary_target: "site/src/pages/index.astro"
-related_targets: ["site/src/styles/global.css","site/src/layouts/Layout.astro"]
+related_targets: ["site/src/styles/global.css","site/src/layouts/Layout.astro","site/src/components/Story.astro","site/src/story/canvas.ts"]
 ---
 
-# OpenBucket website: home page
+# Bucketdeck website: home page
 
-Mode: Persuade. New surface for https://openbucket.koative.com (Astro in `site/`, GitHub Pages). Visitor: a Mac user with S3 or S3-compatible storage. Action: download the signed DMG (`releases/latest/download/OpenBucket-macOS.dmg`); secondary: open the GitHub repository. Proof: genuine app screenshots in `docs/media/`, the documented feature set, honest compatibility evidence, MIT license. Lead messages chosen by the owner: a real Mac app; Amazon S3 and S3-compatible storage; free and open source.
+Mode: Persuade. Surface for https://bucketdeck.com (Astro in `site/`, GitHub Pages). Visitor: someone with files in S3 or S3-compatible storage and a Mac. Action: download the signed DMG. Second: Bucketdeck Pro. Proof: real app windows, compatibility evidence, open source. Direction pinned by the redesign brief of 2026-12-23, so no concept roll was made.
 
 ## Direction contract
 
-THESIS: The Mac app landing page played straight at Things/Apple craft: one product, real windows, one download. Refuses novelty concepts and the dark developer-tool look.
+THESIS: The bucket you can see into. S3 shows keys; Bucketdeck shows what they are. Refuses the plain Mac app page it replaces and the dark developer-tool page.
 
-OWN-WORLD: White canvas with #f5f5f7 bands and one black band; near-black #1d1d1f type, #6e6e73 secondary, Apple-style blue #0071e3 for the action. System type (SF Pro on Macs), large semibold headlines with slight negative tracking, generous whitespace. Real app windows with a soft, offset window shadow; pill buttons; 18–28px radii on media panels. The blue glass bucket icon is the only illustration.
+OWN-WORLD: Painted grounds in blue #1160ea, deep #08215a, pale #e8f0ff and paper. Funnel Display at 800 over system text. Everything flat on top and round below, like the icon's bucket. 356 tiles coloured by kind, from the app's own sample bucket.
 
-STORY: Know in one line what it is (a native S3 browser for Mac), see the real window, learn it works with your S3 storage and is free and open source, trust its safety (read-only until you allow changes), download.
+STORY: A pile in a glass bucket, a wall of keys, seven folders, photos, a map by size, the uploads and versions no folder shows with their price, a copy in another provider's bucket. Then real windows, the jobs they do, the phone, Pro, the evidence, safety, free tools, questions, download.
 
-FIRST VIEWPORT: Sticky translucent nav (icon + name, Features, Compatibility, Security, GitHub, Download pill). Centered: 112px app icon, headline, one-sentence subhead, blue Download for macOS pill with version · macOS 26+ · Apple silicon and Intel underneath, GitHub link beside it. The real grid-view window begins inside the first viewport and continues below the fold.
+FIRST VIEWPORT: The page opens inside the glass bucket. The headline and the download button hang in it, and the files fall in and settle below. The pointer stirs them.
 
-FORM: Category standard executed at full fidelity, chosen by the owner in the decision round over the rolled direction (Platform Signage). The installed CLI printed no seed reference for that roll, so none is recorded here. References chosen by the owner: culturedcode.com/things and apple.com product pages. Signature move: the hero window settles into place as it scrolls into view (scroll-driven, CSS only; still under reduced motion).
+FORM: One sticky canvas behind sticky words. The same tiles in every chapter, moved by scrolling and by nothing else. The page closes with the app icon at page size, holding the download.
 
-FINISH: desktop + mobile captures; detector; finish review; DESIGN.md + .impeccable/design.json from the built site.
+FINISH: Every page at 1280 and 375, reduced motion, no scripts, keyboard, contrast, frame time; detector; DESIGN.md and .impeccable/design.json from the built site.

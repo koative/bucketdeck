@@ -6,6 +6,9 @@ struct ContentView: View {
   let model: AppModel
   @Bindable var browser: BrowserController
 
+  #if PRO
+    @Environment(\.openSettings) private var openSettings
+  #endif
   @State private var columnVisibility: NavigationSplitViewVisibility = .all
   /// Sidebar item clicked whose location hasn't loaded yet; keeps its row highlighted meanwhile.
   @State private var pendingItem: SidebarItem?
@@ -30,9 +33,12 @@ struct ContentView: View {
     case recent(S3Location)
   }
 
-  /// Recent locations not already in Favorites.
+  /// Recent locations not already in Favorites or listed as a bucket.
   private var recentLocations: [S3Location] {
-    Array(model.recents.filter { !model.isFavorite($0) }.prefix(5))
+    Array(
+      model.recents.filter {
+        !model.isFavorite($0) && !($0.prefix.isEmpty && model.buckets.contains($0.bucket))
+      }.prefix(5))
   }
 
   var body: some View {
@@ -40,13 +46,21 @@ struct ContentView: View {
       List(selection: sidebarSelection) {
         Section("Connections") {
           ForEach(model.profiles) { profile in
-            Label(profile.name, systemImage: "externaldrive.connected.to.line.below")
-              .symbolVariant(profile.id == model.selectedProfileID ? .fill : .none)
+            SidebarConnectionRow(profile: profile)
               .tag(SidebarItem.profile(profile.id))
               .contextMenu {
-                Button("Edit Connection…") { edit(profile) }
+                // The samples have no address or keys to change.
+                if !profile.isDemo { Button("Edit Connection…") { edit(profile) } }
                 Button("Delete Connection…", role: .destructive) { pendingDelete = profile }
               }
+            // The open connection's buckets hang under it, so it's clear whose they are.
+            if profile.id == model.selectedProfileID {
+              ForEach(model.buckets, id: \.self) { bucket in
+                SidebarBucketRow(bucket: bucket, symbol: "shippingbox.fill", title: bucket)
+                  .padding(.leading, 14)
+                  .tag(SidebarItem.bucket(bucket))
+              }
+            }
           }
         }
 
@@ -71,40 +85,43 @@ struct ContentView: View {
             }
           }
         }
-
-        if !model.buckets.isEmpty {
-          Section("Buckets") {
-            ForEach(model.buckets, id: \.self) { bucket in
-              Label(bucket, systemImage: "shippingbox")
-                .tag(SidebarItem.bucket(bucket))
-            }
-          }
-        }
       }
       .safeAreaInset(edge: .bottom) {
-        HStack {
-          Button {
-            edit(nil)
-          } label: {
-            Label("Add Connection", systemImage: "plus")
+        GlassEffectContainer(spacing: 8) {
+          HStack(spacing: 8) {
+            if !model.profiles.isEmpty {
+              Button {
+                browser.showsPalette = true
+              } label: {
+                HStack {
+                  Label("Go to…", systemImage: "magnifyingglass")
+                  Spacer(minLength: 0)
+                  Text("⌘K").foregroundStyle(.secondary)
+                }
+              }
+              .buttonBorderShape(.capsule)
+              .buttonSizing(.flexible)
+              .help("Go to a folder or run a command")
+            }
+            Button("Add Connection", systemImage: "plus") { edit(nil) }
+              .labelStyle(.iconOnly)
+              .buttonBorderShape(.circle)
+              .help("Add Connection (⌘N)")
           }
-          .labelStyle(.iconOnly)
-          .buttonStyle(.borderless)
-          .help("Add Connection (⌘N)")
-          Spacer()
+          .buttonStyle(.glass)
+          .controlSize(.large)
+          .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(12)
       }
       .navigationTitle("Bucketdeck")
       .navigationSplitViewColumnWidth(min: 210, ideal: 250, max: 350)
     } detail: {
-      ObjectBrowserView(
-        model: model, browser: browser,
-        showSidebar: columnVisibility == .detailOnly ? { columnVisibility = .all } : nil
-      )
-      .navigationTitle(model.browser.location?.displayName ?? model.selectedProfile?.name ?? "Bucketdeck")
-      .navigationSubtitle(model.browser.location == nil ? "" : model.selectedProfile?.name ?? "")
+      ObjectBrowserView(model: model, browser: browser)
+        .navigationTitle(model.browser.location?.displayName ?? model.selectedProfile?.name ?? "Bucketdeck")
+        // The header under the toolbar shows the open folder.
+        .toolbar(removing: .title)
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
     }
     .toolbar {
       ToolbarItemGroup(placement: .navigation) {
@@ -125,8 +142,9 @@ struct ContentView: View {
         .disabled(!browser.history.canGoForward)
       }
 
-      ToolbarItemGroup(placement: .primaryAction) {
-        if let profile = model.selectedProfile {
+      if model.browser.location != nil {
+        ToolbarSpacer(.flexible)
+        ToolbarItemGroup {
           Button {
             browser.showsLocationSheet = true
           } label: {
@@ -134,7 +152,16 @@ struct ContentView: View {
           }
           .help("Go to an s3:// location or S3 link (⇧⌘G)")
 
-          if profile.allowsChanges {
+          Button {
+            browser.refresh()
+          } label: {
+            Label("Refresh", systemImage: "arrow.clockwise")
+          }
+          .help("Refresh (⌘R)")
+        }
+        if model.selectedProfile?.allowsChanges == true {
+          ToolbarSpacer(.fixed)
+          ToolbarItem {
             Button {
               browser.uploadFiles()
             } label: {
@@ -143,14 +170,9 @@ struct ContentView: View {
             .help(browser.modifyUnavailableReason ?? "Upload files or folders to this folder (⌘U)")
             .disabled(!browser.canModify)
           }
-
-          Button {
-            browser.refresh()
-          } label: {
-            Label("Refresh", systemImage: "arrow.clockwise")
-          }
-          .help("Refresh (⌘R)")
-
+        }
+        ToolbarSpacer(.fixed)
+        ToolbarItem {
           Picker("View", selection: $browser.layout) {
             Label("Grid", systemImage: "square.grid.2x2").tag(BrowserLayout.grid)
             Label("List", systemImage: "list.bullet").tag(BrowserLayout.list)
@@ -159,19 +181,27 @@ struct ContentView: View {
           .help("View as grid (⌘1) or list (⌘2)")
           .disabled(browser.deepSearch != nil)
         }
-
-        Button {
-          browser.showsInspector.toggle()
-        } label: {
-          Label(browser.showsInspector ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.trailing")
+        ToolbarSpacer(.fixed)
+        ToolbarItem {
+          Button {
+            browser.showsInspector.toggle()
+          } label: {
+            Label(
+              browser.showsInspector ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.trailing")
+          }
+          .help(browser.showsInspector ? "Hide Inspector (⌥⌘I)" : "Show Inspector (⌥⌘I)")
         }
-        .help(browser.showsInspector ? "Hide Inspector (⌥⌘I)" : "Show Inspector (⌥⌘I)")
       }
     }
     .navigationSplitViewStyle(.balanced)
     .sheet(item: $browser.editorTarget) { target in
-      ConnectionEditor(model: model, existing: target.profile)
+      ConnectionEditor(model: model, existing: target.profile, provider: target.provider)
     }
+    .sheet(isPresented: $browser.showsNewBucket) { NewBucketSheet(model: model) }
+    .overlay {
+      if browser.showsPalette { CommandPalette(browser: browser).transition(.opacity) }
+    }
+    .animation(.easeOut(duration: 0.12), value: browser.showsPalette)
     .sheet(isPresented: $browser.showsLocationSheet) {
       OpenLocationSheet(model: model)
     }
@@ -191,6 +221,7 @@ struct ContentView: View {
         Task {
           do {
             try await model.delete(profile)
+            UserDefaults.standard.removeObject(forKey: BucketFacts.key(profile.id))
           } catch {
             deleteError = AppModel.failure(for: error).message
           }
@@ -200,7 +231,7 @@ struct ContentView: View {
       Text("The connection and its Keychain credentials will be removed from this Mac.")
     }
     .alert(
-      "Couldn't finish deleting the connection",
+      "Couldn’t finish deleting the connection",
       isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } }),
       presenting: deleteError
     ) { _ in
@@ -209,7 +240,7 @@ struct ContentView: View {
       Text(message)
     }
     .alert(
-      "Couldn't update Favorites",
+      "Couldn’t update Favorites",
       isPresented: Binding(
         get: { browser.favoriteError != nil }, set: { if !$0 { browser.favoriteError = nil } }),
       presenting: browser.favoriteError
@@ -230,7 +261,7 @@ struct ContentView: View {
           + "connection’s credentials, which the bucket’s owner can see.")
     }
     .alert(
-      "Couldn't open the link",
+      "Couldn’t open the link",
       isPresented: Binding(get: { linkError != nil }, set: { if !$0 { linkError = nil } }),
       presenting: linkError
     ) { _ in
@@ -239,6 +270,14 @@ struct ContentView: View {
       Text(message)
     }
     .onOpenURL { url in
+      #if PRO
+        if let key = ProStore.licenseKey(in: url) {
+          browser.pro?.activate(key)
+          UserDefaults.standard.set(SettingsTab.pro.rawValue, forKey: SettingsTab.key)
+          openSettings()
+          return
+        }
+      #endif
       // Opened URLs arrive percent-encoded; typed s3:// text is literal, so decode s3:// here only.
       let text = (url.scheme == "s3" ? url.absoluteString.removingPercentEncoding : nil) ?? url.absoluteString
       Task { await openExternalLink(text) }
@@ -260,27 +299,30 @@ struct ContentView: View {
 
   /// Favorite or recent folder; also a drop target, like a folder in Finder's sidebar.
   private func locationLabel(_ location: S3Location) -> some View {
-    Label(location.displayName, systemImage: location.prefix.isEmpty ? "shippingbox" : "folder")
-      .help(location.displayString)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .background {
-        if sidebarDropTarget == location {
-          RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .strokeBorder(Color.accentColor, lineWidth: 2)
-            .padding(-4)
-        }
+    SidebarBucketRow(
+      bucket: location.bucket, symbol: location.prefix.isEmpty ? "shippingbox.fill" : "folder.fill",
+      title: location.displayName
+    )
+    .help(location.displayString)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background {
+      if sidebarDropTarget == location {
+        RoundedRectangle(cornerRadius: 6, style: .continuous)
+          .strokeBorder(Color.accentColor, lineWidth: 2)
+          .padding(-4)
       }
-      .dropDestination(for: BrowserDrop.self, isEnabled: browser.canModify) { drops, _ in
-        browser.accept(drops, into: location)
+    }
+    .dropDestination(for: BrowserDrop.self, isEnabled: browser.canModify) { drops, _ in
+      browser.accept(drops, into: location)
+    }
+    .dropConfiguration { BrowserController.dropConfiguration($0) }
+    .onDropSessionUpdated { session in
+      if browser.canModify && session.phase.isOver {
+        sidebarDropTarget = location
+      } else if sidebarDropTarget == location {
+        sidebarDropTarget = nil
       }
-      .dropConfiguration { BrowserController.dropConfiguration($0) }
-      .onDropSessionUpdated { session in
-        if browser.canModify && session.phase.isOver {
-          sidebarDropTarget = location
-        } else if sidebarDropTarget == location {
-          sidebarDropTarget = nil
-        }
-      }
+    }
   }
 
   /// The clicked item until its location loads; then the open favorite, bucket or recent location,

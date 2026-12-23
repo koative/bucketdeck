@@ -1,0 +1,228 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import Price from '../components/Price.astro';
+import Shot from '../components/Shot.astro';
+import { Check } from '@lucide/astro';
+import costShot from '../../../docs/media/cost-insights.png';
+import costPhoneShot from '../assets/cost-phone.png';
+import quickShareShot from '../assets/pro-quick-share.png';
+import copyShot from '../assets/pro-copy.png';
+import backupsShot from '../assets/pro-backups.png';
+import { docs, site } from '../data/links';
+import { amazonRegions } from '../data/prices';
+import { checkoutURL, price, supportEmail, trialDays } from '../data/pro';
+import { breadcrumbs, faqPage } from '../data/structured';
+
+const features = [
+  {
+    title: 'Find what you pay for and never see.',
+    text: 'Cost Insights prices every folder at your provider’s public rate. Then it looks where folders don’t show: uploads that never finished, versions you replaced, and old files that would cost less in a colder storage class.',
+    points: [
+      `Prices for Amazon S3 in ${Object.keys(amazonRegions).length} regions, Cloudflare R2, Backblaze B2, Wasabi, DigitalOcean Spaces and Hetzner`,
+      'Your own price per GB for servers you run',
+      'Discard abandoned uploads after you’ve checked the list',
+    ],
+    image: costShot,
+    phone: costPhoneShot,
+    width: 640,
+    alt: 'Cost Insights for a sample bucket: $14.07 a month, the price of each folder, unfinished uploads, earlier versions, and what Glacier Instant Retrieval would save.',
+  },
+  {
+    title: 'Drop a file on the menu bar. Paste its link.',
+    text: 'Quick Share uploads to a folder you choose and puts the link on your clipboard. Drop files, share what’s on the clipboard, or use Services in Finder and Shortcuts.',
+    points: [
+      'Links on your own domain, or signed links that expire',
+      'Random codes, day folders or the file’s own name',
+      'Copy a new link to anything you shared before',
+    ],
+    image: quickShareShot,
+    width: 346,
+    alt: 'The Quick Share menu bar window: a drop area, a button to share the clipboard, and three recently shared files with copy link buttons.',
+  },
+  {
+    title: 'Change providers without writing a script.',
+    text: 'Copy files and whole folders between any two connections: Amazon S3 to R2, a MinIO server to a bucket in another country. Everything passes through your Mac and nowhere else.',
+    points: [
+      'Keeps content types, metadata and tags where the destination has them',
+      'Skips what already arrived, so a stopped copy continues',
+      'Never replaces a different file unless you ask for it',
+    ],
+    image: copyShot,
+    width: 540,
+    alt: 'Copying the masters folder to another connection: the connection, the folder, and what to do with files that already exist there.',
+  },
+  {
+    title: 'Back up your Mac’s folders to storage you own.',
+    text: 'Pick a folder, a bucket and a schedule. Bucketdeck sends what’s new or changed, tells you if a run fails, and catches up when your Mac was asleep.',
+    points: [
+      'Every hour, day or week, or only when you ask',
+      'Checks sizes and dates, or reads every file to compare checksums',
+      'A file you delete on your Mac stays in the bucket',
+    ],
+    image: backupsShot,
+    width: 640,
+    alt: 'The Backups window with three folders on hourly, daily and weekly schedules, each with its last run and the number of files copied.',
+  },
+];
+
+// Every row is in the app today; the free column lists what the free app has always done.
+const table: [string, boolean][] = [
+  ['Browse, search and Quick Look any bucket', true],
+  ['Upload, download, rename, move and delete', true],
+  ['Share links with an expiry and a QR code', true],
+  ['Version history, deleted files and Browse As Of', true],
+  ['Storage Overview and the monthly estimate', true],
+  ['Compare with Local Folder', true],
+  ['Command palette, Spotlight and Shortcuts', true],
+  ['Cost Insights by folder, waste and storage class', false],
+  ['Quick Share from the menu bar', false],
+  ['Copy between connections', false],
+  ['Scheduled backups', false],
+];
+
+const terms = [
+  { title: 'Paid once', text: 'The license doesn’t expire and there’s nothing to renew or cancel.' },
+  { title: 'Checked on your Mac', text: 'The license is a signed key. Bucketdeck checks it without a server, so it works offline and nobody counts your launches.' },
+  { title: 'All your own Macs', text: 'One license covers every Mac you use yourself. Paste the same key on each.' },
+];
+
+const faq = [
+  {
+    q: 'What happens when the trial ends?',
+    a: 'The four Pro features stop: scheduled backups pause and Quick Share stops uploading. Your settings, your files and links you already shared stay as they are, and the free app keeps working.',
+  },
+  {
+    q: 'Does anything go through your servers?',
+    a: 'No. Bucketdeck talks to your storage provider directly. It has no account, no telemetry and no server of its own. It asks GitHub for a new version only when you choose to check, or once a day if you turn that on.',
+  },
+  {
+    q: 'How exact are the costs?',
+    a: 'They’re estimates of storage alone at public list prices, without requests, downloads, tax or your discounts. The app shows the day each price was checked. If you have your own rate, enter it.',
+  },
+  {
+    q: 'Can I try Pro without connecting my buckets?',
+    a: 'Yes. Open the sample files from the welcome screen, start the trial, and use every Pro feature on data that lives in your Mac’s memory.',
+  },
+  {
+    q: 'Do backups run when Bucketdeck is closed?',
+    a: 'No. They run while the app is open, and it stays open in the background after you close its window. You can have it open at login. A backup that was due while your Mac slept runs when it wakes.',
+  },
+];
+
+const data = [
+  // Search engines get the price once Pro can be bought.
+  ...(checkoutURL ? [{
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: 'Bucketdeck Pro',
+    description: 'Cost Insights, Quick Share, copying between S3 providers and scheduled backups for the Bucketdeck Mac app.',
+    image: new URL('/og/pro.png', site).href,
+    brand: { '@type': 'Brand', name: 'Bucketdeck' },
+    offers: { '@type': 'Offer', price: String(price), priceCurrency: 'USD', url: new URL('/pro/', site).href },
+  }] : []),
+  breadcrumbs([{ name: 'Pro', path: '/pro/' }]),
+  faqPage(faq),
+];
+---
+
+<Layout
+  title="Bucketdeck Pro: S3 Costs, Quick Share and Backups for Mac"
+  description={`See what each S3 folder costs, share files from the menu bar, copy between providers and back up on a schedule. $${price} once, with a ${trialDays}-day trial.`}
+  data={data}
+>
+  <Header />
+
+  <main id="main">
+    <div class="page-head pro-head on-deep">
+      <h1>Pro, for when buckets are part of the job.</h1>
+      <p class="lede">
+        Know what they cost, share from the menu bar, move between providers, and keep your Mac backed up to storage
+        you own.
+      </p>
+      <Price />
+    </div>
+
+    <section class="section on-pale" aria-label="What Pro adds">
+      <div class="pro-features">
+        {features.map(({ title, text, points, image, phone, width, alt }) => (
+          <article class="pro-feature">
+            <div class="pro-feature-text">
+              <h2>{title}</h2>
+              <p>{text}</p>
+              <ul class="checks">
+                {points.map((point) => <li><Check size={18} stroke-width={2.6} /><span>{point}</span></li>)}
+              </ul>
+            </div>
+            <figure class="window">
+              <Shot src={image} phone={phone} phoneWidth={630} width={width} alt={alt} />
+            </figure>
+          </article>
+        ))}
+      </div>
+      <p class="fine jobs-note">Real Bucketdeck windows, showing the sample files that come with the app.</p>
+    </section>
+
+    <section class="section on-paper" aria-labelledby="compare-title">
+      <div class="split">
+        <div class="split-head">
+          <h2 id="compare-title">The free app stays whole.</h2>
+          <p class="lede">Pro adds to it. It doesn’t take anything away.</p>
+        </div>
+        <table class="compare">
+          <thead>
+            <tr><th scope="col"><span class="sr-only">Feature</span></th><th scope="col">Free</th><th scope="col">Pro</th></tr>
+          </thead>
+          <tbody>
+            {table.map(([feature, free]) => (
+              <tr>
+                <th scope="row">{feature}</th>
+                <td>{free ? <><Check size={20} stroke-width={2.6} aria-hidden="true" /><span class="sr-only">Yes</span></> : <span class="none"><span aria-hidden="true">–</span><span class="sr-only">No</span></span>}</td>
+                <td><Check size={20} stroke-width={2.6} aria-hidden="true" /><span class="sr-only">Yes</span></td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr><th scope="row">Price</th><td>$0</td><td>${price} once</td></tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+    <section class="section on-deep" aria-labelledby="license-title">
+      <div class="section-head" style="margin-bottom: 0"><h2 id="license-title">A license, not a lease.</h2></div>
+      <ul class="promises">
+        {terms.map(({ title, text }) => <li><h3>{title}</h3><p>{text}</p></li>)}
+      </ul>
+    </section>
+
+    <section class="section on-pale" aria-labelledby="faq-title">
+      <div class="section-head">
+        <h2 id="faq-title">Before you buy.</h2>
+      </div>
+      <div class="faq">
+        {faq.map(({ q, a }) => (
+          <details>
+            <summary>{q}</summary>
+            <p>{a}</p>
+          </details>
+        ))}
+      </div>
+      <p class="fine jobs-note">
+        <a href="/terms/">Pro terms and refunds</a> · <a href="/privacy/">Privacy</a> ·
+        <a href={`${docs}/security.md`}>How Bucketdeck handles your data</a>
+        {supportEmail && <> · <a href={`mailto:${supportEmail}`}>{supportEmail}</a></>}
+      </p>
+    </section>
+
+    <section class="section on-blue" aria-labelledby="get-title">
+      <div class="section-head" style="margin-bottom: 0">
+        <h2 id="get-title">{trialDays} days, everything on.</h2>
+        <Price />
+      </div>
+    </section>
+  </main>
+
+  <Footer />
+</Layout>

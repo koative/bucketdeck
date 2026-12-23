@@ -1,0 +1,120 @@
+---
+import Code from '../components/Code.astro';
+import ToolPage from '../components/ToolPage.astro';
+import { corsRules } from '../tools/cors';
+
+const rules = corsRules({ origins: ['https://example.com'], methods: ['GET', 'HEAD'], allowed: ['*'], exposed: [], maxAge: 3600 });
+const methods = ['GET', 'HEAD', 'PUT', 'POST', 'DELETE'];
+const command = 'aws s3api put-bucket-cors --bucket my-bucket --cors-configuration file://cors.json';
+---
+
+<ToolPage
+  title="S3 CORS Generator: JSON for the Console and the AWS CLI"
+  description="Build an S3 CORS configuration for browser downloads, presigned uploads and multipart uploads, as JSON for the console and for the AWS CLI."
+  heading="CORS rules that match the first time."
+  lede="Say which site needs the bucket and what it does there. You get the JSON for the console and for the command line."
+  faq={[
+    { q: 'Where do I put this in the AWS console?', a: 'Open the bucket, go to Permissions, scroll to Cross-origin resource sharing and choose Edit. The console wants the bare list of rules. The AWS CLI wants the same list inside CORSRules.' },
+    { q: 'Do I need a rule for OPTIONS?', a: 'No, and S3 rejects one. The browser’s preflight request uses OPTIONS, and S3 answers it when a rule allows the method the page is about to use.' },
+    { q: 'I changed the rules and the browser still complains. Why?', a: 'The browser may have kept the last preflight answer for the time in MaxAgeSeconds, and a CDN may have cached a response without the CORS headers. Test in a private window, and make sure the CDN includes the Origin header in its cache key.' },
+    { q: 'Does CORS keep other people out?', a: 'No. It only tells browsers which sites may read the answer. Scripts and command-line tools ignore it. Permissions come from policies and signatures.' },
+  ]}
+  app={{ title: 'See what your page is asking for.', text: 'Bucketdeck shows each file’s content type, cache headers and metadata, and lets you correct them without uploading it again.' }}
+>
+  <form class="tool" slot="tool" id="cors-form">
+    <fieldset>
+      <legend>What does your site do?</legend>
+      <div class="choices two">
+        <label><input type="radio" name="preset" value="read" checked /><span>Shows files from the bucket<small>Images on a canvas, fonts, JSON, video</small></span></label>
+        <label><input type="radio" name="preset" value="upload" /><span>Uploads with presigned URLs<small>One PUT for each file</small></span></label>
+        <label><input type="radio" name="preset" value="multipart" /><span>Uploads large files in parts<small>Needs to read each part’s ETag</small></span></label>
+        <label><input type="radio" name="preset" value="form" /><span>Uploads with a presigned POST<small>A form sent by a script</small></span></label>
+      </div>
+    </fieldset>
+    <div class="fields">
+      <div class="field">
+        <label for="origins">Your site’s origins, one on each line</label>
+        <textarea id="origins" name="origins" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="problem">https://example.com</textarea>
+        <p class="problem" id="problem" role="status"></p>
+      </div>
+      <fieldset class="field">
+        <legend>Methods</legend>
+        <div class="choices inline">
+          {methods.map((method) => <label><input type="checkbox" name="method" value={method} checked={method === 'GET' || method === 'HEAD'} /><span>{method}</span></label>)}
+        </div>
+      </fieldset>
+      <div class="field">
+        <label for="exposed">Response headers the page reads</label>
+        <input class="code" id="exposed" name="exposed" placeholder="ETag, x-amz-meta-author" autocomplete="off" autocapitalize="off" spellcheck="false" />
+      </div>
+      <div class="field">
+        <label for="age">Browsers may remember the answer for</label>
+        <select id="age" name="age">
+          <option value="300">5 minutes</option>
+          <option value="3600" selected>1 hour</option>
+          <option value="86400">1 day</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="bucket">Bucket, for the command</label>
+        <input class="code" id="bucket" name="bucket" value="my-bucket" autocomplete="off" autocapitalize="off" spellcheck="false" />
+      </div>
+    </div>
+    <Code id="console" title="For the S3 console" text={JSON.stringify(rules, null, 2)} />
+    <Code id="cli" title="cors.json, for the AWS CLI" text={JSON.stringify({ CORSRules: rules }, null, 2)} />
+    <Code id="command" title="Apply it" text={command} />
+  </form>
+
+  <h2>Getting the origin right</h2>
+  <p>
+    S3 compares the origin letter by letter with what the browser sends: the scheme, the host and the port, if it isn’t the
+    usual one. <code>https://example.com/</code> with a slash never matches, and <code>https://example.com</code> doesn’t
+    cover <code>https://www.example.com</code>.
+  </p>
+  <ul>
+    <li>One <code>*</code> is allowed in each origin, so <code>https://*.example.com</code> covers every subdomain.</li>
+    <li>For development, add the port: <code>http://localhost:3000</code>.</li>
+    <li>A lone <code>*</code> lets any site read what the bucket already serves publicly. For uploads, name your sites.</li>
+  </ul>
+
+  <h2>Reading headers from JavaScript</h2>
+  <p>
+    A page sees only a few response headers unless the rule exposes more. A multipart upload has to send back the
+    <code>ETag</code> of every part, so without <code>ExposeHeaders</code> all parts arrive and the upload still can’t be
+    completed.
+  </p>
+  <p>The same rules work on Cloudflare R2, where you paste the console version into the bucket’s CORS policy.</p>
+</ToolPage>
+
+<script>
+  import { corsRules, originProblem } from '../tools/cors';
+  import { quoted } from '../tools/names';
+  import { field, put } from '../tools/page';
+
+  const form = field<HTMLFormElement>('cors-form');
+  const presets: Record<string, [string[], string]> = { read: [['GET', 'HEAD'], ''], upload: [['PUT'], ''], multipart: [['PUT'], 'ETag'], form: [['POST'], ''] };
+  const list = (value: unknown, by: RegExp) => String(value).split(by).map((text) => text.trim()).filter(Boolean);
+
+  function update() {
+    const data = new FormData(form);
+    const origins = list(data.get('origins'), /[\s,]+/);
+    const problem = origins.length ? origins.map(originProblem).find(Boolean) : 'Enter at least one origin.';
+    const methods = data.getAll('method').map(String);
+    field('origins').setAttribute('aria-invalid', String(!!problem));
+    put('problem', problem ?? (methods.length ? undefined : 'Choose at least one method.'));
+    const rules = corsRules({ origins, methods, allowed: ['*'], exposed: list(data.get('exposed'), /[\s,]+/), maxAge: Number(data.get('age')) });
+    field('console').textContent = JSON.stringify(rules, null, 2);
+    field('cli').textContent = JSON.stringify({ CORSRules: rules }, null, 2);
+    field('command').textContent = `aws s3api put-bucket-cors --bucket ${quoted(String(data.get('bucket')).trim() || 'my-bucket')} --cors-configuration file://cors.json`;
+  }
+  form.addEventListener('input', ({ target }) => {
+    if ((target as HTMLInputElement).name === 'preset') {
+      const [methods, exposed] = presets[(target as HTMLInputElement).value];
+      for (const box of form.querySelectorAll<HTMLInputElement>('[name=method]')) box.checked = methods.includes(box.value);
+      field('exposed').value = exposed;
+    }
+    update();
+  });
+  form.addEventListener('submit', (event) => event.preventDefault());
+  update();
+</script>

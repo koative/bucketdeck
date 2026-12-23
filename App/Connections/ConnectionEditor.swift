@@ -26,11 +26,13 @@ struct ConnectionEditor: View {
   @State private var touched: Set<Field> = []
   @State private var submitted = false
 
-  init(model: AppModel, existing: ConnectionProfile?) {
+  init(model: AppModel, existing: ConnectionProfile?, provider: ProviderPreset = .amazon) {
     self.model = model
     self.existing = existing
     _name = State(initialValue: existing?.name ?? "")
-    _fields = State(initialValue: ProviderFields(endpoint: existing?.endpoint, region: existing?.region))
+    var fields = ProviderFields(endpoint: existing?.endpoint, region: existing?.region)
+    if existing == nil { fields.select(provider) }
+    _fields = State(initialValue: fields)
     _addressingStyle = State(initialValue: existing?.addressingStyle ?? .automatic)
     _bucket = State(initialValue: existing?.knownBucket ?? "")
     _startingPrefix = State(initialValue: existing?.startingPrefix ?? "")
@@ -46,11 +48,12 @@ struct ConnectionEditor: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      Text(existing == nil ? "New Connection" : "Edit Connection")
-        .font(.title2.weight(.semibold))
-        .accessibilityAddTraits(.isHeader)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding([.horizontal, .top], 20)
+      CoverHeader(
+        hue: .blue, title: existing == nil ? "New Connection" : "Edit Connection",
+        subtitle: "Your keys stay in this Mac’s Keychain."
+      ) {
+        ProviderBadge(provider: fields.provider, size: 48)
+      }
 
       Form {
         Section("Connection") {
@@ -156,8 +159,14 @@ struct ConnectionEditor: View {
               Button("Refresh") { awsProfiles = AWSConfigProfiles.load() }
             }
           } else {
-            Text("Credentials are saved in this Mac’s Keychain.")
-              .foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline) {
+              Text("Credentials are saved in this Mac’s Keychain.")
+                .foregroundStyle(.secondary)
+              Spacer()
+              if let page = fields.provider.keysPage {
+                Link("Where to create a key", destination: page)
+              }
+            }
           }
         }
 

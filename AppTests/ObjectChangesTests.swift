@@ -119,8 +119,8 @@ private func bytes(_ keys: [String]) -> Set<[UInt8]> {
   #expect(ObjectChanges.copyItems(objects, from: "a/", to: "a/").isEmpty)
 
   let rows = [folder("a/b/"), file("a/x.txt")]
-  #expect(ObjectChanges.moveProblem(rows, to: "a/b/c/") == "“b” can't be moved into itself.")
-  #expect(ObjectChanges.moveProblem(rows, to: "a/b/") == "“b” can't be moved into itself.")
+  #expect(ObjectChanges.moveProblem(rows, to: "a/b/c/") == "“b” can’t be moved into itself.")
+  #expect(ObjectChanges.moveProblem(rows, to: "a/b/") == "“b” can’t be moved into itself.")
   #expect(ObjectChanges.moveProblem(rows, to: "a/") == "These items are already in that folder.")
   #expect(ObjectChanges.moveProblem(rows, to: "a/bb/") == nil)
   #expect(ObjectChanges.moveProblem(rows, to: "") == nil)
@@ -129,7 +129,7 @@ private func bytes(_ keys: [String]) -> Set<[UInt8]> {
 @Test func namesRejectSlashesBlanksAndDots() {
   #expect(ObjectChanges.nameProblem("photos 2026") == nil)
   #expect(ObjectChanges.nameProblem("  ") == "Enter a name.")
-  #expect(ObjectChanges.nameProblem("a/b") == "Names can't contain “/”.")
+  #expect(ObjectChanges.nameProblem("a/b") == "Names can’t contain “/”.")
   #expect(ObjectChanges.nameProblem("..") != nil)
 }
 

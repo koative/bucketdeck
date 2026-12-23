@@ -4,7 +4,7 @@
 
 # Bucketdeck
 
-**A native S3 browser for macOS. Browse, preview, share, and manage the objects in your buckets.**
+**The S3 browser for people who live in buckets. Browse, preview, share and manage your files, natively on macOS.**
 
 <a href="https://github.com/koative/bucketdeck/releases/latest/download/Bucketdeck-macOS.dmg"><img src="https://img.shields.io/badge/Download_for_macOS-0A84FF?style=for-the-badge&logo=apple&logoColor=white" height="40" alt="Download Bucketdeck for macOS"></a>
 
@@ -18,7 +18,9 @@
 
 </div>
 
-Bucketdeck is an early macOS app for Amazon S3 and S3-compatible object stores. It was formerly called OpenBucket. Every connection is read-only until you turn on **Allow changes** for it. It uses SwiftUI, the macOS 26 Liquid Glass appearance, and [Soto](https://github.com/soto-project/soto) behind a replaceable S3 adapter. It stays focused on S3 rather than adding unrelated file protocols.
+Bucketdeck is a Mac app for Amazon S3 and S3-compatible object stores, formerly called OpenBucket. Every connection is read-only until you turn on **Allow changes** for it. It is written in SwiftUI with [Soto](https://github.com/soto-project/soto) behind a replaceable S3 adapter, and it stays focused on S3 rather than adding unrelated file protocols.
+
+You don't need an account to look around: **Explore Sample Files** on the welcome screen opens two made-up buckets that live in memory. Everything works in them, and nothing leaves your Mac.
 
 ## Download
 
@@ -33,13 +35,15 @@ brew install --cask koative/tap/bucketdeck
 
 ## See it in action
 
-The screenshots show a real Bucketdeck window connected to a local Garage server, seeded with the fictional demo objects from [`docs/demo-assets`](docs/demo-assets).
+The screenshots show the app with the sample files that come with it. The brand in them doesn't exist; its pictures are drawn by [a script in this repository](docs/demo-assets).
 
-![Grid view of an outdoor brand's autumn campaign folder with photo and video thumbnails, a selected photo, and the Info panel with details and photo dimensions](docs/media/browser-grid.png)
+![A campaign folder as a grid of large, colorful product shots. A picture of violet headphones is selected; the Info panel shows its preview, download button and details, and a floating bar offers Share Link, Move, Delete and Download](docs/media/browser-grid.png)
 
-![List view of the same folder with name, size, modified and kind columns for its photos, videos, ZIP and PDF, a selected photo, and the Info panel](docs/media/browser-list.png)
+![The same folder as a list with name, size, modified and kind columns, one picture selected and shown in the Info panel](docs/media/browser-list.png)
 
-![Storage Overview of a whole bucket, 13.5 GB in 3,287 objects: a treemap of its folders with backups taking 76%, the storage class, and the largest files](docs/media/storage-overview.png)
+![Storage Overview of a whole bucket, 616.68 GB in 356 objects: a treemap of its folders, with masters taking 37.7%, colored by the kind of files inside](docs/media/storage-overview.png)
+
+![Cost Insights for the same bucket: $14.07 a month, what each folder costs, what unfinished uploads and earlier versions add, and what a colder storage class would save](docs/media/cost-insights.png)
 
 ## What works
 
@@ -47,6 +51,7 @@ The screenshots show a real Bucketdeck window connected to a local Garage server
 | --- | --- |
 | Connections | Multiple profiles; endpoint shapes for Amazon S3, Cloudflare R2, Backblaze B2, Wasabi, DigitalOcean Spaces and Hetzner Object Storage, so they need only a region or an R2 account ID; any other HTTP or HTTPS endpoint with region and addressing style; access keys with an optional session token or a named AWS CLI profile (static keys, roles, IAM Identity Center after `aws sso login`) |
 | Restricted accounts | Open a known bucket without account-wide `ListBuckets` permission; start in a chosen folder |
+| Getting around | A card for every bucket; ⌘K goes to any connection, bucket, folder or command by part of its name |
 | Browsing | Grid and sortable native table, breadcrumb path, folder navigation, `s3://` links (also opened from other apps) and S3 console URLs in Go to Location, favorites and recent folders per connection, filter and search below the current folder, refresh, incremental `ListObjectsV2` loading |
 | Selection and commands | Native multi-selection in grid and list (⌘A, ⇧-click, ⌘-click); menu commands and shortcuts for the enclosing folder (⌘↑), back and forward (⌘[ ⌘]), grid and list (⌘1 ⌘2), Find (⌘F) and the Info panel (⌥⌘I); context menus; Copy S3 URI |
 | Media and details | Image and video thumbnails with a Show Previews toggle; Quick Look with Space or ⌘Y; inline video playback; HEAD details, user metadata, tags and photo EXIF in the Info panel |
@@ -54,10 +59,37 @@ The screenshots show a real Bucketdeck window connected to a local Garage server
 | Downloads and links | File, batch and whole-folder downloads with byte progress, cancellation and failed-key reporting; several transfers at once, each moving four files at a time; drag files out to Finder; presigned share links (15 minutes to 7 days) with QR code |
 | Changes | With **Allow changes** on: upload files and folders (⌘U, toolbar or Finder drop; large files in multipart parts), New Folder (⇧⌘N), rename, Move To or drag items onto a folder, a parent in the path bar or a sidebar folder (hold ⌥ to copy instead), Delete (⌘⌫), restore versions and deleted files, edit content headers, metadata and tags. Existing names prompt Replace, Keep Both or Skip |
 | Insight and sync | Storage Overview: treemap of a folder by size and kind, storage classes and largest files. Compare with Local Folder: checks a local copy against S3 by size and checksum, then optionally **Update S3** or **Update Mac** with the new and changed files; nothing is deleted on either side, and replaced local files go to the Trash |
+| Buckets | New buckets, optionally with versioning turned on |
 | Shortcuts | App Intents for opening a favorite or an `s3://` location and copying a share link; favorites appear in Spotlight |
 | Secrets | Access keys and session tokens in macOS Keychain; non-secret connection settings in a user-only profile file |
 
-Continuous or two-way sync, Finder mounting, bucket management, permanent deletion of individual versions and non-S3 protocols are outside this preview. [Compatibility details](docs/compatibility.md) document endpoint paths, the S3 operations used, and provider test status; [security details](docs/security.md) explain local storage, temporary files, and what changes S3.
+### Bucketdeck Pro
+
+Four features are part of Pro, a one-time purchase with a free trial. Everything in the table above is free and stays free.
+
+| Feature | What it does |
+| --- | --- |
+| Cost Insights | What each folder costs a month at the provider's public price or your own, what unfinished uploads and earlier versions add, and which old files a colder storage class would hold for less |
+| Quick Share | Drop a file on the menu bar item: it is uploaded, and its link is on the clipboard |
+| Copy Between Providers | Copies a folder to another connection, checks every file, and continues where it stopped |
+| Scheduled Backups | Keeps folders on this Mac backed up to a bucket, hourly to weekly. It never deletes anything there |
+
+License keys are checked on your Mac, without a server. Pro's code isn't in this repository: the download includes it, and a build from source is the complete free app without it.
+
+### iPhone and iPad
+
+`Mobile/` holds a native app for iPhone and iPad on the same S3 engine: browse, preview, search, share, upload, look back in time, and see what a bucket costs. It isn't released yet. To try it, run the `BucketdeckMobile` scheme.
+
+<p>
+<img src="docs/media/ios/home.png" width="24%" alt="Buckets as a deck of colored cards with size and monthly cost">
+<img src="docs/media/ios/folder.png" width="24%" alt="A campaign folder as a gallery of product shots">
+<img src="docs/media/ios/share.png" width="24%" alt="The Share as Link sheet with a QR code and a choice of how long the link works">
+<img src="docs/media/ios/insights.png" width="24%" alt="What a bucket costs a month, by folder">
+</p>
+
+### Outside its scope
+
+Two-way sync, Finder mounting, permanent deletion of individual versions and non-S3 protocols. [Compatibility details](docs/compatibility.md) document endpoint paths, the S3 operations used, and provider test status; [security details](docs/security.md) explain local storage, temporary files, and what changes S3.
 
 ## Connect to S3
 
@@ -79,7 +111,7 @@ xcodegen generate --spec project.yml
 ```
 
 ```sh
-swift format lint --strict --recursive App AppTests Packages/Bucketdeck/Sources Packages/Bucketdeck/Tests
+swift format lint --strict --recursive App AppTests Mobile Packages/Bucketdeck/Sources Packages/Bucketdeck/Tests
 xcodebuild test -project Bucketdeck.xcodeproj -scheme Bucketdeck -destination 'platform=macOS' -derivedDataPath DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO
 swift test --package-path Packages/Bucketdeck
 ```
@@ -100,7 +132,8 @@ cd site && bun install && bun run dev
 
 ```mermaid
 flowchart LR
-    UI[SwiftUI app] --> Core[BucketdeckCore]
+    UI[Mac app] --> Core[BucketdeckCore]
+    Mobile[iPhone and iPad app] --> Core
     UI --> Local[Profiles + Keychain]
     Core --> Port[S3Repository protocol]
     Port --> Adapter[BucketdeckS3 adapter]
@@ -108,7 +141,7 @@ flowchart LR
     Soto --> Store[(S3 endpoint)]
 ```
 
-`BucketdeckCore` owns S3 values and browsing state. `BucketdeckS3` adapts Soto and keeps SDK types outside the UI. `App` contains SwiftUI and macOS storage; `BucketdeckApp` wires them together. The adapter boundary allows the SDK implementation to change without reshaping the browser.
+`BucketdeckCore` owns S3 values and browsing state. `BucketdeckS3` adapts Soto and keeps SDK types outside the UI. `App` contains the Mac app and the services both apps use; `Mobile` contains the iPhone and iPad screens. `BucketdeckApp` and `MobileApp` wire them together. The adapter boundary allows the SDK implementation to change without reshaping the browser.
 
 Contributions are welcome; read [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 

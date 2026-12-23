@@ -1,0 +1,68 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { breadcrumbs } from '../data/structured';
+import { docs, repo } from '../data/links';
+import { appStoreURL } from '../data/mobile';
+import { checkoutURL, supportEmail } from '../data/pro';
+---
+
+<Layout title="Privacy: Bucketdeck" description="The Bucketdeck app has no account, no telemetry and no server of its own. What the app, this website and a purchase do with data." data={[breadcrumbs([{ name: 'Privacy', path: '/privacy/' }])]}>
+  <Header plain />
+  <main id="main" class="on-paper">
+    <div class="page-head on-blue">
+      <h1>Privacy</h1>
+      <p class="lede">The app has no account, no telemetry and no server of its own.</p>
+    </div>
+    <div class="doc">
+
+      <h2>The app</h2>
+      <p>
+        Bucketdeck connects to the storage services you add, with the keys you give it. Files, file names and keys travel
+        between your Mac and those services, and nowhere else. Access keys are stored in your Mac’s Keychain. Connection
+        settings, backup schedules and your license are stored on your Mac.
+      </p>
+      <p>
+        Two other requests exist. A connection that uses an AWS CLI profile may contact AWS to sign in. And Check for Updates
+        asks GitHub for the newest version when you choose it, or once a day if you turn that on. GitHub sees your IP
+        address when that happens. Prices for cost estimates come with the app, so looking at costs doesn’t contact anyone.
+      </p>
+      <p>
+        The Pro license is checked on your Mac. We don’t know when you use it, on how many Macs, or whether you started
+        the trial. The key holds your name, email address, order number and the date, and anyone who has it can read them,
+        so keep it to yourself. <a href={`${docs}/security.md`}>The security page</a> describes every file the app keeps.
+      </p>
+
+      <h2>iPhone and iPad</h2>
+      <p>
+        {appStoreURL ? 'The app for iPhone and iPad follows' : 'The app for iPhone and iPad isn’t out yet. It follows'} the
+        same rules. Its keys can be read only while the device is unlocked, and they never move to another device, not even in
+        a backup. Removing a connection deletes its keys. Pro and its trial go through the App Store, which tells the app what
+        you bought and tells us nothing about you. We collect no data from the app, so there is nothing for us to keep or delete.
+      </p>
+
+      <h2>This website</h2>
+      <p>
+        The site counts page views with <a href="https://www.simpleanalytics.com/">Simple Analytics</a>, which uses no
+        cookies and doesn’t collect personal data. It’s hosted on GitHub Pages, and GitHub logs visitors’ IP addresses for
+        security. The S3 tools run in your browser. What you type, and the files you drop on them, aren’t sent anywhere.
+      </p>
+
+      <h2>Buying Pro</h2>
+      <p>
+        {checkoutURL
+          ? 'A payment provider sells the license for us and handles your card and tax details. We receive your name, email address and order number, use them to make your license key and to help if you lose it, and never use them for marketing. The page after the purchase gets your key from our shop server, and that page isn’t counted.'
+          : 'Pro isn’t on sale yet. When it is, this page will name the payment provider and say what it receives.'}
+      </p>
+
+      <h2>Questions</h2>
+      <p>
+        {supportEmail
+          ? <>Write to <a href={`mailto:${supportEmail}`}>{supportEmail}</a>.</>
+          : <>Open an issue on <a href={`${repo}/issues`}>GitHub</a>. Issues are public, so leave out anything personal.</>}
+      </p>
+    </div>
+  </main>
+  <Footer plain />
+</Layout>

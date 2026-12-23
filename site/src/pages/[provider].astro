@@ -1,0 +1,97 @@
+---
+import { ArrowRight } from '@lucide/astro';
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import Shot from '../components/Shot.astro';
+import gridShot from '../../../docs/media/browser-grid.png';
+import gridPhoneShot from '../assets/grid-phone.png';
+import { dmg, docs } from '../data/links';
+import { money, monthly } from '../data/monthly';
+import { services } from '../data/prices';
+import { checked, providers, type Provider } from '../data/providers';
+import { breadcrumbs, faqPage } from '../data/structured';
+
+export const getStaticPaths = () => providers.map((provider) => ({ params: { provider: provider.slug }, props: { provider } }));
+const { provider } = Astro.props as { provider: Provider };
+const { name, short, endpoint, region, tested, keys, notes, faq } = provider;
+const service = services.find(({ id }) => id === provider.price);
+const lines = (text: string) => text.split('\n');
+const others = providers.filter((other) => other !== provider);
+---
+
+<Layout
+  title={`${name} on Mac: a Free, Native App | Bucketdeck`}
+  description={provider.description}
+  data={[breadcrumbs([{ name, path: `/${provider.slug}/` }]), faqPage(faq)]}
+>
+  <Header />
+  <main id="main">
+    <div class="page-head on-blue">
+      <nav aria-label="Breadcrumb"><ol class="crumbs"><li><a href="/">Bucketdeck</a></li><li aria-current="page">{name}</li></ol></nav>
+      <h1>{provider.heading}</h1>
+      <p class="lede">{provider.lede}</p>
+      <div class="actions"><a class="button" href={dmg}>Download for macOS</a></div>
+    </div>
+
+    <section class="section on-paper" aria-labelledby="connect-title">
+      <div class="split">
+        <div class="split-head">
+          <h2 id="connect-title">Connect to {short}.</h2>
+          <p class="lede">{provider.setup}</p>
+          <p class:list={['notice', { good: tested.ok }]}>{tested.text} <a href={`${docs}/compatibility.md`}>What was tested</a></p>
+        </div>
+        <div>
+          <dl class="values">
+            <div><dt>Endpoint</dt><dd class="mono">{endpoint}</dd></div>
+            <div><dt>Region</dt><dd>{region}</dd></div>
+            {service && <div><dt>1 TB for a month</dt><dd>{money(monthly(service, 1000), service.currency)}, storage alone. <a href="/s3-cost-calculator/">Compare services</a></dd></div>}
+          </dl>
+          <div class="doc" style="padding: 44px 0 0; max-width: none">
+            <h3>Get your keys</h3>
+            <ol>{keys.steps.map((step) => <li>{lines(step)[0]} {lines(step)[1] && <code>{lines(step)[1]}</code>}</li>)}</ol>
+            <p>{keys.note} <a href={keys.page}>The {name} guide to keys</a></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section on-pale" aria-labelledby="know-title">
+      <div class="section-head"><h2 id="know-title">Good to know about {short}.</h2></div>
+      <dl class="promises facts">
+        {notes.map(({ title, text }) => <div><dt>{title}</dt><dd>{lines(text)[0]} {lines(text)[1] && <code class="prose-code">{lines(text)[1]}</code>}</dd></div>)}
+      </dl>
+      <p class="fine jobs-note">Checked in the {name} documentation on {checked}.</p>
+    </section>
+
+    <section class="section on-blue" aria-labelledby="app-title">
+      <div class="section-head">
+        <h2 id="app-title">What you get.</h2>
+        <p class="lede">
+          Thumbnails and Quick Look, search across the whole bucket, metadata you can edit, links that expire, and a map of
+          what takes up the space. Free, and open source except for Pro. <a href="/#features">See the features</a>
+        </p>
+      </div>
+      <figure class="window">
+        <Shot src={gridShot} width={1360} phone={gridPhoneShot} alt="Bucketdeck in grid view: a design brand’s campaign folder as a grid of large, colorful product shots. A picture of violet headphones is selected, and the Info panel shows its S3 URI, size, storage class, metadata and tags." />
+      </figure>
+    </section>
+
+    <section class="section on-paper" aria-labelledby="faq-title">
+      <div class="section-head"><h2 id="faq-title">Questions about {short}.</h2></div>
+      <div class="faq">
+        {faq.map(({ q, a }) => <details><summary>{q}</summary><p>{a}</p></details>)}
+      </div>
+    </section>
+
+    <section class="section on-deep" aria-labelledby="others-title">
+      <div class="section-head"><h2 id="others-title">Somewhere else as well?</h2></div>
+      <ul class="tool-list">
+        {others.map((other) => (
+          <li><a href={`/${other.slug}/`}><strong>{other.name}</strong><span>{other.endpoint.replace(/^https?:\/\//, '')}</span><ArrowRight size={28} stroke-width={2.2} /></a></li>
+        ))}
+      </ul>
+    </section>
+  </main>
+  <Footer />
+</Layout>

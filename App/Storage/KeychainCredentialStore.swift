@@ -39,6 +39,10 @@ actor KeychainCredentialStore: CredentialStore {
     let data = try JSONEncoder().encode(Record(credentials))
     var attributes = itemQuery(reference: reference)
     attributes[kSecValueData as String] = data
+    #if os(iOS)
+      // Keys stay on this device: not in backups restored elsewhere, not readable while it is locked.
+      attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+    #endif
     let status = SecItemAdd(attributes as CFDictionary, nil)
     if status == errSecDuplicateItem {
       let update = [kSecValueData as String: data] as CFDictionary

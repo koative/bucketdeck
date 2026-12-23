@@ -1,0 +1,101 @@
+---
+import ToolPage from '../components/ToolPage.astro';
+import { readAddress, writeAddress, type Address } from '../tools/address';
+
+const example = 's3://my-bucket/photos/lake at dusk.jpg';
+const endpoint = 's3.eu-central-1.amazonaws.com';
+const forms = writeAddress(readAddress(example) as Address, endpoint);
+const rows = [
+  ['uri', 'S3 URI'], ['arn', 'ARN'], ['virtualHosted', 'Virtual-hosted URL'], ['pathStyle', 'Path-style URL'], ['console', 'AWS console link'], ['command', 'AWS CLI'],
+] as const;
+const endpoints = [
+  's3.us-east-1.amazonaws.com', 's3.eu-central-1.amazonaws.com', 'ACCOUNT_ID.r2.cloudflarestorage.com', 's3.us-west-004.backblazeb2.com',
+  's3.us-east-1.wasabisys.com', 'nyc3.digitaloceanspaces.com', 'fsn1.your-objectstorage.com', 'localhost:9000',
+];
+---
+
+<ToolPage
+  title="S3 URL Converter: s3:// to HTTPS, ARN and Console Links"
+  description="Paste any S3 address and get the others: S3 URI, ARN, virtual-hosted and path-style URLs, console link and CLI command. Works with R2, B2 and MinIO."
+  heading="One S3 address, every way to write it."
+  lede="Paste an s3:// address, an ARN, a console link or an object’s URL. Any S3-compatible service works."
+  faq={[
+    { q: 'How do I turn an s3:// URI into an HTTPS URL?', a: 'Put the bucket in front of the endpoint of its region and the key behind it: s3://my-bucket/a.jpg in Frankfurt becomes https://my-bucket.s3.eu-central-1.amazonaws.com/a.jpg. The URI doesn’t name the region, so you have to know it.' },
+    { q: 'Why does the URL say Access Denied?', a: 'An address only says where a file is. Files are private unless a bucket policy makes them public. To let someone in without changing that, sign the URL, which adds an expiry date and a signature.' },
+    { q: 'Is path-style going away?', a: 'Amazon planned to retire it, then postponed. Today both styles work in every region. New code should use virtual-hosted URLs on Amazon S3. Many self-hosted servers only answer path-style.' },
+  ]}
+  app={{ title: 'Paste it into the app instead.', text: 'Bucketdeck opens s3:// links from any app on your Mac, shows the file, and copies its URI, URL or a link that expires.' }}
+>
+  <form class="tool" slot="tool" id="converter">
+    <div class="fields">
+      <div class="field wide">
+        <label for="address">Any S3 address</label>
+        <input class="code" id="address" value={example} autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="address-note" />
+        <p class="problem" id="problem" role="status"></p>
+      </div>
+      <div class="field wide">
+        <label for="endpoint">Endpoint</label>
+        <input class="code" id="endpoint" value={endpoint} list="endpoints" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <datalist id="endpoints">{endpoints.map((value) => <option value={value} />)}</datalist>
+        <small id="address-note">Filled in when the address names it. An s3:// address or an ARN doesn’t, so enter your region’s here.</small>
+      </div>
+    </div>
+    <dl class="values" id="forms">
+      {rows.map(([id, name]) => (
+        <div data-row>
+          <dt>{name}</dt>
+          <dd class="mono" id={id}>{forms[id]}</dd>
+          <button class="button small quiet" type="button" data-copy={id} aria-label={`Copy ${name}`}>Copy</button>
+        </div>
+      ))}
+    </dl>
+    <p><a id="open" href={forms.uri}>Open it in Bucketdeck</a>, if you have the Mac app.</p>
+  </form>
+
+  <h2>Which one do I need?</h2>
+  <table>
+    <tbody>
+      <tr><th scope="row">S3 URI</th><td>The AWS CLI, SDKs, Athena, Spark and Bucketdeck. It names the bucket and the key, not the region.</td></tr>
+      <tr><th scope="row">ARN</th><td>Policies. It works in bucket and IAM policies, with <code>*</code> at the end for everything in a folder.</td></tr>
+      <tr><th scope="row">Virtual-hosted URL</th><td>Browsers and HTTP clients. The bucket is part of the host name.</td></tr>
+      <tr><th scope="row">Path-style URL</th><td>Servers that don’t give each bucket a host name, and bucket names with dots in them: Amazon’s certificate covers <code>name.s3.region.amazonaws.com</code>, but not <code>na.me.s3.region.amazonaws.com</code>.</td></tr>
+      <tr><th scope="row">Console link</th><td>Colleagues who can sign in to the AWS account.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Spaces, plus signs and other traps</h2>
+  <ul>
+    <li>In a URL, a space in a key is <code>%20</code>. Amazon also reads <code>+</code> as a space, so a real plus sign has to be <code>%2B</code>. The converter does both.</li>
+    <li>An S3 URI and an ARN hold the key as it is, without any encoding. In a shell, put quotes around it.</li>
+    <li>Keys are case-sensitive, and <code>photos/a.jpg</code> and <code>/photos/a.jpg</code> are two different files.</li>
+    <li>If the address ends in <code>?versionId=…</code>, it points at one version. The converter keeps it in the URLs; an S3 URI has no place for it.</li>
+  </ul>
+</ToolPage>
+
+<script>
+  import { readAddress, writeAddress } from '../tools/address';
+  import { field, put } from '../tools/page';
+
+  const address = field('address');
+  const endpoint = field('endpoint');
+
+  function update(fromAddress: boolean) {
+    const read = readAddress(address.value);
+    const failed = typeof read === 'string';
+    address.setAttribute('aria-invalid', String(failed && read !== ''));
+    put('problem', failed ? read : undefined);
+    field('forms').hidden = failed;
+    field('open').parentElement!.hidden = failed;
+    if (failed) return;
+    if (fromAddress && read.endpoint) endpoint.value = read.endpoint;
+    const host = endpoint.value.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '') || 's3.amazonaws.com';
+    const scheme = endpoint.value.startsWith('http://') || /^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? 'http' : read.scheme;
+    const forms = writeAddress({ ...read, scheme }, host);
+    for (const id of ['uri', 'arn', 'virtualHosted', 'pathStyle', 'console', 'command'] as const) put(id, forms[id]);
+    field<HTMLAnchorElement>('open').href = forms.uri;
+  }
+  address.addEventListener('input', () => update(true));
+  endpoint.addEventListener('input', () => update(false));
+  field('converter').addEventListener('submit', (event) => event.preventDefault());
+  update(true);
+</script>

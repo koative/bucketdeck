@@ -13,6 +13,36 @@ struct InspectorGrid<Content: View>: View {
   }
 }
 
+/// A titled group of the inspector.
+struct InspectorSection<Accessory: View, Content: View>: View {
+  let title: String
+  let accessory: Accessory
+  let content: Content
+
+  init(
+    _ title: String, @ViewBuilder accessory: () -> Accessory = { EmptyView() },
+    @ViewBuilder content: () -> Content
+  ) {
+    self.title = title
+    self.accessory = accessory()
+    self.content = content()
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(alignment: .firstTextBaseline) {
+        Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+        Spacer()
+        accessory
+      }
+      VStack(alignment: .leading, spacing: 0) { content }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quinary, in: .rect(cornerRadius: 12, style: .continuous))
+    }
+  }
+}
+
 /// One label and value row of an `InspectorGrid`.
 struct InspectorField<Content: View>: View {
   let title: String
@@ -108,7 +138,7 @@ struct ObjectDetailsGrid<Leading: View>: View {
         fields(details)
       } else if let failure {
         // Not a GridRow, so it spans both columns.
-        InspectorProblem("Couldn't load more details. \(failure)")
+        InspectorProblem("Couldn’t load more details. \(failure)")
           .font(.callout)
           .foregroundStyle(.secondary)
           .padding(.top, 4)
@@ -230,19 +260,16 @@ struct PhotoInfoSection: View {
     // A stack, not a Group: a Group would hand the task to each child, and has none until info loads.
     VStack(alignment: .leading, spacing: 0) {
       if let info, !Self.fields(info).isEmpty {
-        Divider()
-          .padding(.vertical, 20)
-        Text("Photo")
-          .font(.headline)
-          .padding(.bottom, 10)
-        InspectorGrid {
-          ForEach(Self.fields(info), id: \.title) { field in
-            InspectorField(field.title) { InspectorValue(text: field.value) }
-          }
-          if let maps = Self.mapsURL(info) {
-            GridRow {
-              Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-              Button("Show in Maps", systemImage: "map") { openURL(maps) }
+        InspectorSection("Photo") {
+          InspectorGrid {
+            ForEach(Self.fields(info), id: \.title) { field in
+              InspectorField(field.title) { InspectorValue(text: field.value) }
+            }
+            if let maps = Self.mapsURL(info) {
+              GridRow {
+                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                Button("Show in Maps", systemImage: "map") { openURL(maps) }
+              }
             }
           }
         }
@@ -304,18 +331,12 @@ struct VersionsSection: View {
   private static let limit = 1000
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      Divider()
-        .padding(.vertical, 20)
-      Text("Versions")
-        .font(.headline)
-        .padding(.bottom, 10)
+    InspectorSection("Versions") {
       if let history {
         content(history)
       } else {
         Button("Show Versions") { load() }
           .disabled(browser.model.downloadSource() == nil)
-          .padding(.vertical, 6)
       }
     }
     .onDisappear { history?.cancel() }
@@ -346,7 +367,7 @@ struct VersionsSection: View {
       .padding(.vertical, 8)
     } else if let failure = history.failure {
       if failure.category == .unsupportedOperation {
-        Text("This storage provider doesn't support versions.")
+        Text("This storage provider doesn’t support versions.")
           .foregroundStyle(.secondary)
           .padding(.vertical, 6)
       } else {

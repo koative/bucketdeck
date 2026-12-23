@@ -1,4 +1,5 @@
 import BucketdeckCore
+import BucketdeckS3
 import CryptoKit
 import Foundation
 import Observation
@@ -8,14 +9,16 @@ import Observation
 final class BackupVerification {
   enum Status: String, Sendable {
     case identical
-    /// Same size, but the MD5 differs from a single-part ETag (or the ETag isn't an MD5, e.g. SSE-KMS).
+    /// Same size, but the file doesn't give the ETag Bucketdeck's own upload would have (or the ETag isn't an MD5,
+    /// e.g. SSE-KMS).
     case different
     case sizeMismatch
     case missingInS3
     case onlyInS3
     /// Same size, but the ETag can't prove the content (unknown multipart part size or no ETag).
     case unverified
-    /// The local file couldn't be read (permissions, deleted mid-run, offline cloud file); not compared.
+    /// The local file couldn't be read (permissions, deleted mid-run, offline cloud file); not compared. For a
+    /// folder that couldn't be opened, its path ends in "/" and so do the objects known to belong in it.
     case unreadable
   }
 
@@ -27,7 +30,12 @@ final class BackupVerification {
     let remoteSize: Int64?
     /// The object's exact key; nil when the file is only on this Mac.
     let remoteKey: String?
+    /// The local file changed after the object was stored, or too shortly before to tell.
+    var isNewerHere = false
     var id: String { relativePath }
+
+    /// Something on this Mac that couldn't be read, rather than an object whose folder couldn't.
+    var isUnreadableHere: Bool { status == .unreadable && (localSize != nil || remoteKey == nil) }
   }
 
   let location: S3Location
@@ -40,15 +48,20 @@ final class BackupVerification {
 
   @ObservationIgnored private let repository: any S3Repository
   @ObservationIgnored private let source: AppModel.DownloadSource
+  @ObservationIgnored private let trustsDates: Bool
   /// Internal so tests can await a run deterministically.
   @ObservationIgnored private(set) var task: Task<Void, Never>?
 
+  /// With `trustsDates`, a file of the right size last changed before it was uploaded counts as identical without
+  /// being read. Repeated backups need that; it misses a file swapped for an older one of the same size.
   init(
     repository: any S3Repository,
     source: AppModel.DownloadSource,
     location: S3Location,
-    localFolder: URL
+    localFolder: URL,
+    trustsDates: Bool = false
   ) {
+    self.trustsDates = trustsDates
     self.repository = repository
     self.source = source
     self.location = location
@@ -65,7 +78,7 @@ final class BackupVerification {
     isRunning = true
     task = Task {
       do {
-        let local = try await Self.localFiles(in: localFolder)
+        let (local, unreadable) = try await Self.localFiles(in: localFolder)
         var remote: [String: ObjectSummary] = [:]
         try await source.forEachObjectPage(repository, prefix: location.prefix) { page in
           for object in page.objects {
@@ -79,15 +92,29 @@ final class BackupVerification {
         let paths = Set(local.keys).union(remote.keys).sorted {
           $0.localizedStandardCompare($1) == .orderedAscending
         }
-        totalFiles = paths.count
+        totalFiles = paths.count + unreadable.count
+        for path in unreadable {
+          entries.append(
+            Entry(relativePath: path, status: .unreadable, localSize: nil, remoteSize: nil, remoteKey: nil))
+          checkedFiles += 1
+        }
         for path in paths {
           let file = local[path]
           let object = remote[path]
           let status: Status
+          // A minute of doubt: the file may have been saved while its last bytes were on the way, and the clocks
+          // of this Mac and the server differ a little.
+          var isNewerHere = false
+          if let file, let stored = object?.lastModified {
+            isNewerHere = file.modified.addingTimeInterval(60) >= stored
+          }
           switch (file, object) {
-          case (nil, _): status = .onlyInS3
+          case (nil, _):
+            status = unreadable.contains { path.utf8.starts(with: $0.utf8) } ? .unreadable : .onlyInS3
           case (_, nil): status = .missingInS3
           case (let file?, let object?) where file.size != object.size: status = .sizeMismatch
+          case (_, let object?) where trustsDates && !isNewerHere && object.lastModified != nil:
+            status = .identical
           case (let file?, let object?):
             do {
               var matches: Bool?
@@ -105,7 +132,7 @@ final class BackupVerification {
           entries.append(
             Entry(
               relativePath: path, status: status, localSize: file?.size, remoteSize: object?.size,
-              remoteKey: object?.key))
+              remoteKey: object?.key, isNewerHere: isNewerHere))
           checkedFiles += 1
         }
       } catch {
@@ -149,80 +176,104 @@ final class BackupVerification {
     return name == ".DS_Store" || name.hasPrefix("._")
   }
 
-  /// Regular files below `folder` by NFC relative path; Finder junk and symbolic links are skipped.
-  @concurrent private nonisolated static func localFiles(in folder: URL) async throws -> [String: LocalFile] {
-    var isDirectory: ObjCBool = false
-    guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory),
-      isDirectory.boolValue,
-      let enumerator = FileManager.default.enumerator(atPath: folder.path)
-    else {
-      throw S3Failure(category: .localFile, message: "The local folder couldn't be read.")
+  /// Regular files below `folder` by NFC relative path, and the folders in it that can't be opened, each ending in
+  /// "/". Finder junk and symbolic links are skipped.
+  @concurrent private nonisolated static func localFiles(in folder: URL) async throws
+    -> (files: [String: LocalFile], unreadable: [String])
+  {
+    guard canOpen(folder), let enumerator = FileManager.default.enumerator(atPath: folder.path) else {
+      throw S3Failure(category: .localFile, message: "The local folder couldn’t be read.")
     }
     var files: [String: LocalFile] = [:]
+    var unreadable: [String] = []
     while let path = enumerator.nextObject() as? String {
       try Task.checkCancellation()
-      guard !isFinderJunk(path), let attributes = enumerator.fileAttributes,
-        attributes[.type] as? FileAttributeType == .typeRegular
-      else { continue }
-      let size = (attributes[.size] as? NSNumber)?.int64Value ?? 0
-      files[path.precomposedStringWithCanonicalMapping] = (folder.appendingPathComponent(path), size)
+      guard !isFinderJunk(path), let attributes = enumerator.fileAttributes else { continue }
+      let url = folder.appendingPathComponent(path)
+      let relativePath = path.precomposedStringWithCanonicalMapping
+      switch attributes[.type] as? FileAttributeType {
+      case .typeRegular:
+        let size = (attributes[.size] as? NSNumber)?.int64Value ?? 0
+        files[relativePath] = (url, size, attributes[.modificationDate] as? Date ?? .distantFuture)
+      // The enumerator passes over these without a word. One deleted meanwhile is no problem.
+      case .typeDirectory where !canOpen(url) && FileManager.default.fileExists(atPath: url.path):
+        unreadable.append(relativePath + "/")
+        enumerator.skipDescendants()
+      default: break
+      }
     }
-    return files
+    return (files, unreadable)
   }
 
-  /// Whether the file reproduces `eTag`: a plain MD5, or a multipart "md5-N" for a guessed part size.
-  /// Nil when no tried part size fits the multipart ETag, so the content can't be proven either way.
+  /// Tried rather than asked, since macOS also refuses folders whose permissions look fine.
+  private nonisolated static func canOpen(_ folder: URL) -> Bool {
+    guard let directory = opendir(folder.path) else { return false }
+    closedir(directory)
+    return Darwin.access(folder.path, X_OK) == 0
+  }
+
+  /// Whether the file reproduces `eTag`: a plain MD5, or a multipart "md5-N" for a known part size. When N is what
+  /// Bucketdeck's own upload makes, or 1, another digest means other content. Nil when only another tool's unknown
+  /// part size could explain the ETag, so the content can't be proven either way.
   @concurrent private nonisolated static func matches(_ file: URL, size: Int64, eTag: String) async throws
     -> Bool?
   {
     let tag = eTag.trimmingCharacters(in: CharacterSet(charactersIn: "\"")).lowercased()
     let pieces = tag.split(separator: "-")
-    let mebibyte: Int64 = 1 << 20
-    var partSizes: [Int64] = []  // empty: single-part
-    if pieces.count == 2 {
-      // S3 caps uploads at 10,000 parts; a larger count can't be real and would overflow the arithmetic below.
-      guard let parts = Int64(pieces[1]), (1...10_000).contains(parts) else { return nil }
-      let implied = ((size + parts - 1) / parts + mebibyte - 1) / mebibyte * mebibyte
-      for partSize in [8, 16, 5, 15, 32, 64].map({ $0 * mebibyte }) + [implied]
-      where partSize > 0 && (size + partSize - 1) / partSize == parts && !partSizes.contains(partSize) {
-        partSizes.append(partSize)
-      }
-      guard !partSizes.isEmpty else { return nil }
-    } else if pieces.count != 1 {
-      return nil
+    guard pieces.count == 2 else {
+      return pieces.count == 1 ? try await eTags(of: file, partSizes: [nil]) == [tag] : nil
     }
+    // S3 caps uploads at 10,000 parts; a larger count can't be real and would overflow the arithmetic below.
+    guard let parts = Int64(pieces[1]), (1...10_000).contains(parts) else { return nil }
+    let mebibyte: Int64 = 1 << 20
+    let own = SotoS3Repository.partSize(for: size, minimum: SotoS3Repository.singlePutLimit)
+    let implied = ((size + parts - 1) / parts + mebibyte - 1) / mebibyte * mebibyte
+    var partSizes: [Int64] = []
+    // 512 MiB is what Bucketdeck copies with inside a bucket.
+    for partSize in [own, implied] + [8, 16, 5, 15, 32, 64, 512].map({ $0 * mebibyte })
+    where partSize > 0 && (size + partSize - 1) / partSize == parts && !partSizes.contains(partSize) {
+      partSizes.append(partSize)
+    }
+    guard !partSizes.isEmpty else { return nil }
+    if try await eTags(of: file, partSizes: partSizes).contains(tag) { return true }
+    return parts == 1 || partSizes.contains(own) ? false : nil
+  }
 
+  /// The ETag the file would get, uploaded in parts of each size; nil stands for one request. Internal for tests.
+  @concurrent nonisolated static func eTags(of file: URL, partSizes: [Int64?]) async throws -> [String] {
     let handle = try FileHandle(forReadingFrom: file)
     defer { try? handle.close() }
-    var whole = Insecure.MD5()
-    // Part sizes are whole MiB, so part boundaries always fall on 1 MiB chunk boundaries.
-    var running = partSizes.map { _ in (part: Insecure.MD5(), digests: Data()) }
-    var offset: Int64 = 0
-    while let chunk = try handle.read(upToCount: Int(mebibyte)), !chunk.isEmpty {
+    var uploads = partSizes.map { (partSize: $0, part: Insecure.MD5(), filled: Int64(0), digests: Data()) }
+    while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty {
       try Task.checkCancellation()
-      offset += Int64(chunk.count)
-      if partSizes.isEmpty { whole.update(data: chunk) }
-      for index in running.indices {
-        running[index].part.update(data: chunk)
-        if offset % partSizes[index] == 0 {
-          running[index].digests.append(contentsOf: running[index].part.finalize())
-          running[index].part = Insecure.MD5()
+      for index in uploads.indices {
+        guard let partSize = uploads[index].partSize else {
+          uploads[index].part.update(data: chunk)
+          continue
+        }
+        var rest = chunk
+        while !rest.isEmpty {
+          let piece = rest.prefix(Int(min(partSize - uploads[index].filled, Int64(rest.count))))
+          rest = rest.dropFirst(piece.count)
+          uploads[index].part.update(data: piece)
+          uploads[index].filled += Int64(piece.count)
+          guard uploads[index].filled == partSize else { continue }
+          uploads[index].digests.append(contentsOf: uploads[index].part.finalize())
+          uploads[index].part = Insecure.MD5()
+          uploads[index].filled = 0
         }
       }
     }
-    if partSizes.isEmpty { return hex(whole.finalize()) == tag }
-    for index in running.indices {
-      if offset % partSizes[index] != 0 {
-        running[index].digests.append(contentsOf: running[index].part.finalize())
-      }
-      if hex(Insecure.MD5.hash(data: running[index].digests)) + "-\(pieces[1])" == tag { return true }
+    return uploads.map { upload in
+      guard upload.partSize != nil else { return hex(upload.part.finalize()) }
+      let digests = upload.filled == 0 ? upload.digests : upload.digests + Data(upload.part.finalize())
+      return hex(Insecure.MD5.hash(data: digests)) + "-\(digests.count / Insecure.MD5.byteCount)"
     }
-    return nil
   }
 
   private nonisolated static func hex(_ digest: some Sequence<UInt8>) -> String {
     digest.map { String(format: "%02x", $0) }.joined()
   }
 
-  private typealias LocalFile = (url: URL, size: Int64)
+  private typealias LocalFile = (url: URL, size: Int64, modified: Date)
 }

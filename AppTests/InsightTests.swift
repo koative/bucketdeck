@@ -1,4 +1,6 @@
+import BucketdeckCore
 import CoreGraphics
+import Foundation
 import Testing
 
 @testable import Bucketdeck
@@ -42,4 +44,27 @@ struct TreemapTests {
     #expect(Treemap.layout([], in: bounds).isEmpty)
     #expect(Treemap.layout([1, 2], in: .zero) == [.zero, .zero])
   }
+}
+
+@MainActor @Test func bucketFactsKeepSizesPerKindAndPerConnection() throws {
+  var summary = StorageSummary(prefix: "")
+  summary.add(
+    [("films/a.mov", 7), ("films/b.zip", 2), ("cover.jpg", 4), ("empty.mp3", 0)].map {
+      ObjectSummary(key: $0.0, size: Int64($0.1), lastModified: nil, eTag: nil)
+    })
+  let facts = BucketFacts(summary, measured: Date(timeIntervalSince1970: 0))
+  #expect(facts.bytes == 13)
+  #expect(facts.objects == 4)
+  #expect(facts.parts.map(\.kind) == [.video, .image, .archive])
+  #expect(facts.parts.map(\.bytes) == [7, 4, 2])
+
+  let suite = "BucketFactsTests"
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let profile = UUID()
+  facts.save(bucket: "films", profileID: profile, in: defaults)
+  facts.save(bucket: "photos", profileID: profile, in: defaults)
+  let saved = BucketFacts.load(defaults.data(forKey: BucketFacts.key(profile)))
+  #expect(saved == ["films": facts, "photos": facts])
+  #expect(defaults.data(forKey: BucketFacts.key(UUID())) == nil)
 }

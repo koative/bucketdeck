@@ -1,0 +1,149 @@
+---
+import ToolPage from '../components/ToolPage.astro';
+import { money, monthly } from '../data/monthly';
+import { amazonChecked, amazonRegions, othersChecked, services } from '../data/prices';
+import { trialDays } from '../data/pro';
+
+const start = { size: 1, hidden: 20, region: 'us-east-1' };
+// Drawn at build time, so the page says something useful before (or without) JavaScript.
+const visible = start.size * 1000;
+const rows = services
+  .map((service) => ({ service, cost: monthly(service, visible / (1 - start.hidden / 100)) }))
+  .sort((a, b) => a.cost - b.cost);
+const most = Math.max(...rows.map(({ cost }) => cost));
+const amazonNow = services[0];
+const hiddenCost = monthly(amazonNow, visible / (1 - start.hidden / 100)) - monthly(amazonNow, visible);
+const day = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+const checks = [
+  {
+    title: 'Uploads that never finished',
+    text: 'A large file is sent in parts. If the upload stops halfway, the parts that arrived stay in the bucket. No folder shows them, and Amazon bills them until someone removes them.',
+    command: "aws s3api list-multipart-uploads --bucket my-bucket \\\n  --query 'Uploads[].[Initiated,Key]' --output table",
+    fix: 'A lifecycle rule that aborts incomplete multipart uploads after 7 days keeps them from coming back.',
+  },
+  {
+    title: 'Versions you replaced',
+    text: 'With versioning on, saving over a file keeps the old copy, and deleting it only hides it. A 2 GB project file saved 30 times takes 60 GB.',
+    command: "aws s3api list-object-versions --bucket my-bucket \\\n  --query 'sum(Versions[?!IsLatest].Size)'",
+    fix: 'A lifecycle rule can delete earlier versions after the number of days you’d still want to go back.',
+  },
+  {
+    title: 'Old files at the full price',
+    text: 'Amazon’s colder classes store a file for a fraction of the Standard price and charge you to read it back. They pay off for big files you rarely open, not for small ones: anything under 128 KB is billed as 128 KB.',
+    command: "aws s3api list-objects-v2 --bucket my-bucket \\\n  --query \"sum(Contents[?LastModified<'2026-01-01'].Size)\"",
+    fix: 'Look at how often you read them first. Reading files back from Glacier Instant Retrieval costs more per GB than a month of Standard storage.',
+  },
+];
+---
+
+<ToolPage
+  title="S3 Storage Cost Calculator: Amazon S3, R2, B2, Wasabi and More"
+  description="Compare what your files cost each month on Amazon S3, Cloudflare R2, Backblaze B2, Wasabi, DigitalOcean Spaces and Hetzner Object Storage."
+  heading="What does your bucket cost?"
+  lede="Set how much you store. Then add what most people forget: old versions and uploads that never finished."
+  app={{
+    title: 'Or let the app read the bill.',
+    text: `Cost Insights in Bucketdeck Pro reads your bucket and shows all three with a price on each, plus every folder’s share. It’s free to try for ${trialDays} days, without an account.`,
+  }}
+>
+  <form class="tool" id="calc" slot="tool">
+    <div class="fields">
+      <div class="field">
+        <label for="size">Files you can see</label>
+        <span class="amount">
+          <input id="size" name="size" type="number" min="0" max="100000" step="any" value={start.size} inputmode="decimal" />
+          <select name="unit" aria-label="Unit">
+            <option value="1">GB</option>
+            <option value="1000" selected>TB</option>
+          </select>
+        </span>
+      </div>
+      <div class="field">
+        <label for="hidden">Billed but hidden</label>
+        <span class="amount">
+          <input id="hidden" name="hidden" type="range" min="0" max="80" step="5" value={start.hidden} />
+          <output for="hidden" id="hidden-out">{start.hidden}%</output>
+        </span>
+      </div>
+      <div class="field">
+        <label for="region">Amazon S3 region</label>
+        <select id="region" name="region">
+          {Object.keys(amazonRegions).map((region) => <option selected={region === start.region}>{region}</option>)}
+        </select>
+      </div>
+    </div>
+
+    <ul class="bars" id="bars">
+      {rows.map(({ service, cost }) => (
+        <li data-id={service.id}>
+          <span class="bar-name">{service.name}</span>
+          <span class="bar-cost">{money(cost, service.currency)}<small> a month</small></span>
+          <span class="bar"><span style={`width:${Math.max(0.5, (cost / most) * 100)}%`}></span></span>
+          {service.note && <span class="bar-note">{service.note}</span>}
+        </li>
+      ))}
+    </ul>
+    <p class="calc-hidden" id="hidden-cost" aria-live="polite">
+      On Amazon S3, <strong>{money(hiddenCost * 12, 'USD')} a year</strong> of that is for files no folder shows.
+    </p>
+  </form>
+
+  <h2>Three places to look, with a command for each</h2>
+  {checks.map(({ title, text, command, fix }) => (
+    <>
+      <h3>{title}</h3>
+      <p>{text}</p>
+      <pre tabindex="0"><code>{command}</code></pre>
+      <p>{fix}</p>
+    </>
+  ))}
+  <p>The <a href="/s3-lifecycle-generator/">lifecycle rule generator</a> writes the rules for all of these.</p>
+
+  <h2>What the numbers leave out</h2>
+  <p>
+    Storage alone, at public list prices in each service’s standard class: Amazon’s first 50 TB price from {day(amazonChecked)}, the
+    others from {day(othersChecked)}. Requests, downloads and tax aren’t included, and downloads can cost more than storage:
+    Amazon charges for traffic to the internet, Cloudflare doesn’t. Hetzner bills in euros; its bar ignores the exchange rate.
+  </p>
+</ToolPage>
+
+<script type="application/json" id="prices" is:inline set:html={JSON.stringify({ services, amazonRegions })} />
+<script>
+  import { money, monthly, type Service } from '../data/monthly';
+
+  const { services, amazonRegions } = JSON.parse(document.getElementById('prices')!.textContent!) as {
+    services: Service[];
+    amazonRegions: Record<string, number>;
+  };
+  const form = document.getElementById('calc') as HTMLFormElement;
+  const bars = document.getElementById('bars')!;
+
+  function update() {
+    const data = new FormData(form);
+    const visible = Math.max(0, Number(data.get('size')) || 0) * Number(data.get('unit'));
+    const hidden = Number(data.get('hidden'));
+    const total = visible / (1 - hidden / 100);
+    const amazon = { ...services[0], perGB: amazonRegions[String(data.get('region'))] };
+    const costs = [amazon, ...services.slice(1)]
+      .map((service) => ({ service, cost: monthly(service, total) }))
+      .sort((a, b) => a.cost - b.cost);
+    const most = Math.max(...costs.map(({ cost }) => cost), 0.01);
+    for (const { service, cost } of costs) {
+      const row = bars.querySelector<HTMLElement>(`[data-id="${service.id}"]`)!;
+      row.querySelector('.bar-cost')!.firstChild!.textContent = money(cost, service.currency);
+      row.querySelector<HTMLElement>('.bar span')!.style.width = `${Math.max(0.5, (cost / most) * 100)}%`;
+      bars.append(row);
+    }
+    document.getElementById('hidden-out')!.textContent = `${hidden}%`;
+    const extra = (monthly(amazon, total) - monthly(amazon, visible)) * 12;
+    const line = document.getElementById('hidden-cost')!;
+    line.hidden = extra < 0.01;
+    line.querySelector('strong')!.textContent = `${money(extra, 'USD')} a year`;
+  }
+  form.addEventListener('input', update);
+  form.addEventListener('submit', (event) => event.preventDefault());
+  // Browsers put earlier values back into the form when you return to the page.
+  update();
+</script>

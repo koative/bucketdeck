@@ -325,7 +325,7 @@ public struct SotoS3Repository: S3Repository {
       if error is CancellationError || Task.isCancelled { throw CancellationError() }
       throw S3Failure(
         category: .missingCredentials,
-        message: "AWS profile ‘\(name)’ couldn't be used. For IAM Identity Center, run "
+        message: "AWS profile ‘\(name)’ couldn’t be used. For IAM Identity Center, run "
           + "`aws sso login --profile \(name)`.",
         technicalDetail: "SDK error: \(type(of: error))")
     }
@@ -394,11 +394,12 @@ public struct SotoS3Repository: S3Repository {
     }
   }
 
-  static let singlePutLimit: Int64 = 16 * 1024 * 1024
+  /// Files up to this size go up in one request, bigger ones in parts of at least it.
+  public static let singlePutLimit: Int64 = 16 * 1024 * 1024
   static let singleCopyLimit: Int64 = 5 * 1024 * 1024 * 1024
 
   /// At least `minimum`, grown so the object fits in S3's 10 000 parts.
-  static func partSize(for size: Int64, minimum: Int64) -> Int64 {
+  public static func partSize(for size: Int64, minimum: Int64) -> Int64 {
     max(minimum, (size + 9_999) / 10_000)
   }
 
@@ -411,6 +412,8 @@ public struct SotoS3Repository: S3Repository {
     headers: ObjectHeaders,
     progress: @escaping @Sendable (_ bytesSent: Int64) -> Void
   ) async throws {
+    // Read before the file is opened, so one replaced in between is noticed too.
+    let stamp = FileStamp(source)
     let (handle, size) = try Self.fileOperation(reading: true) {
       let handle = try FileHandle(forReadingFrom: source)
       return (handle, Int64(try handle.seekToEnd()))
@@ -426,6 +429,8 @@ public struct SotoS3Repository: S3Repository {
             $0 += Int64(count)
             return $0
           })
+      } verify: {
+        guard FileStamp(source) == stamp else { throw Self.fileChanged }
       }
       return AWSHTTPBody(asyncSequence: chunks, length: Int(length))
     }
@@ -588,6 +593,79 @@ public struct SotoS3Repository: S3Repository {
     }
   }
 
+  public func createBucket(profile: ConnectionProfile, credentials: S3Credentials, bucket: String)
+    async throws
+  {
+    try await withService(profile: profile, credentials: credentials, bucket: bucket, writing: true) {
+      service in
+      // Soto adds the region as the location constraint, except for us-east-1, which Amazon rejects.
+      _ = try await service.createBucket(bucket: bucket)
+    }
+  }
+
+  public func enableVersioning(profile: ConnectionProfile, credentials: S3Credentials, bucket: String)
+    async throws
+  {
+    try await withService(profile: profile, credentials: credentials, bucket: bucket, writing: true) {
+      service in
+      try await service.putBucketVersioning(
+        bucket: bucket, versioningConfiguration: S3.VersioningConfiguration(status: .enabled))
+    }
+  }
+
+  public func listPendingUploads(
+    profile: ConnectionProfile, credentials: S3Credentials, bucket: String, prefix: String
+  ) async throws -> [PendingUpload] {
+    try await withService(profile: profile, credentials: credentials, bucket: bucket) { service in
+      var uploads: [PendingUpload] = []
+      var markers: (key: String?, uploadID: String?) = (nil, nil)
+      var seen = Set<[String?]>()
+      repeat {
+        let output = try await service.listMultipartUploads(
+          bucket: bucket, encodingType: .url, keyMarker: markers.key, prefix: prefix,
+          uploadIdMarker: markers.uploadID)
+        let isURLEncoded = output.encodingType == .url
+        uploads += try (output.uploads ?? []).compactMap { upload in
+          guard let key = upload.key, let id = upload.uploadId else { return nil }
+          return PendingUpload(
+            key: try Self.decodeKey(key, isURLEncoded: isURLEncoded), uploadID: id, started: upload.initiated,
+            storageClass: upload.storageClass?.rawValue)
+        }
+        let nextKey = try Self.nextMarker(output.isTruncated, output.nextKeyMarker)
+          .map { try Self.decodeKey($0, isURLEncoded: isURLEncoded) }
+        markers = (nextKey, nextKey == nil ? nil : output.nextUploadIdMarker)
+        // A server repeating a page would loop forever; keep what it listed.
+      } while markers.key != nil && seen.insert([markers.key, markers.uploadID]).inserted
+      return uploads
+    }
+  }
+
+  public func pendingUploadSize(
+    profile: ConnectionProfile, credentials: S3Credentials, bucket: String, upload: PendingUpload
+  ) async throws -> Int64 {
+    try await withService(profile: profile, credentials: credentials, bucket: bucket) { service in
+      var size: Int64 = 0
+      var marker: String?
+      repeat {
+        let output = try await service.listParts(
+          bucket: bucket, key: upload.key, partNumberMarker: marker, uploadId: upload.uploadID)
+        size += (output.parts ?? []).reduce(0) { $0 + ($1.size ?? 0) }
+        let next = output.isTruncated == true ? output.nextPartNumberMarker : nil
+        marker = next == marker ? nil : next
+      } while marker != nil
+      return size
+    }
+  }
+
+  public func abortPendingUpload(
+    profile: ConnectionProfile, credentials: S3Credentials, bucket: String, upload: PendingUpload
+  ) async throws {
+    try await withService(profile: profile, credentials: credentials, bucket: bucket, writing: true) {
+      service in
+      _ = try await service.abortMultipartUpload(bucket: bucket, key: upload.key, uploadId: upload.uploadID)
+    }
+  }
+
   /// Sends parts numbered from 1 until `part` returns nil, then completes the upload. Any failure,
   /// cancellation included, aborts it so the parts don't linger (and bill) on the server.
   private static func completeMultipart(
@@ -635,8 +713,8 @@ public struct SotoS3Repository: S3Repository {
       throw S3Failure(
         category: .localFile,
         message: reading
-          ? "The file couldn't be read. Check that it still exists and that Bucketdeck can open it."
-          : "The file couldn't be saved. Check the destination folder's permissions and free space.",
+          ? "The file couldn’t be read. Check that it still exists and that Bucketdeck can open it."
+          : "The file couldn’t be saved. Check the destination folder’s permissions and free space.",
         technicalDetail: "File error: \(error.domain) \(error.code)")
     }
   }
@@ -726,16 +804,34 @@ public struct SotoS3Repository: S3Repository {
   }
 }
 
-/// `length` bytes from the handle's current offset, in 64 KiB chunks read as the request consumes them.
+/// What changes when the file at a path is edited or replaced.
+private struct FileStamp: Equatable, Sendable {
+  private let inode: UInt64
+  private let size: Int64
+  private let modified: [Int]
+
+  init?(_ url: URL) {
+    var info = stat()
+    guard stat(url.path, &info) == 0 else { return nil }
+    inode = info.st_ino
+    size = info.st_size
+    modified = [info.st_mtimespec.tv_sec, info.st_mtimespec.tv_nsec]
+  }
+}
+
+/// `length` bytes from the handle's current offset, in 64 KiB chunks read as the request consumes them. `verify`
+/// runs before the last chunk is handed over: when it throws, the request ends short and S3 stores nothing.
 private struct FileChunks: AsyncSequence, Sendable {
   let handle: FileHandle
   let length: Int64
   let didRead: @Sendable (Int) -> Void
+  let verify: @Sendable () throws -> Void
 
   struct AsyncIterator: AsyncIteratorProtocol {
     let handle: FileHandle
     var remaining: Int64
     let didRead: @Sendable (Int) -> Void
+    let verify: @Sendable () throws -> Void
 
     mutating func next() async throws -> Data? {
       guard remaining > 0 else { return nil }
@@ -743,25 +839,27 @@ private struct FileChunks: AsyncSequence, Sendable {
       let count = Int(Swift.min(remaining, 64 * 1024))
       let data = try SotoS3Repository.readChunk(handle, count: count)
       remaining -= Int64(data.count)
+      if remaining == 0 { try verify() }
       didRead(data.count)
       return data
     }
   }
 
   func makeAsyncIterator() -> AsyncIterator {
-    AsyncIterator(handle: handle, remaining: length, didRead: didRead)
+    AsyncIterator(handle: handle, remaining: length, didRead: didRead, verify: verify)
   }
 }
 
 extension SotoS3Repository {
-  /// The next `count` bytes; a file that shrank while uploading is a local failure.
+  fileprivate static let fileChanged = S3Failure(
+    category: .localFile,
+    message: "The file changed while it was being uploaded, so it wasn’t saved. Upload it again.")
+
+  /// The next `count` bytes; a file that shrank while uploading has changed.
   fileprivate static func readChunk(_ handle: FileHandle, count: Int) throws -> Data {
-    try fileOperation(reading: true) {
-      guard let data = try handle.read(upToCount: count), !data.isEmpty else {
-        throw CocoaError(.fileReadUnknown)
-      }
-      return data
-    }
+    let data = try fileOperation(reading: true) { try handle.read(upToCount: count) }
+    guard let data, !data.isEmpty else { throw fileChanged }
+    return data
   }
 }
 
