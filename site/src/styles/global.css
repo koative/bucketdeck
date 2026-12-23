@@ -310,6 +310,8 @@ kbd {
 
 .lid nav {
   display: flex;
+  isolation: isolate;
+  align-items: center;
   gap: 4px;
   margin-left: auto;
   font-size: 16px;
@@ -323,6 +325,51 @@ kbd {
 
 .lid nav a:is(:hover, [aria-current]) {
   background: var(--pale);
+}
+
+/* Pro is a small bucket in the app's Pro colour. Two of the icon's cards look out, and rise when it's pointed at. */
+.lid nav .pro {
+  position: relative;
+  margin: 0 -12px 0 10px;
+  padding: 7px 18px 9px;
+  border-radius: 6px 6px 20px 20px;
+  background: var(--violet);
+  color: #fff;
+  font: 700 16px/1.4 var(--display);
+  letter-spacing: -0.01em;
+}
+
+.lid nav .pro:is(:hover, [aria-current]) {
+  background: #6c33b3;
+}
+
+.pro::before,
+.pro::after {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: calc(50% - 15px);
+  width: 16px;
+  height: 24px;
+  border-radius: 4px;
+  background: #f4544d;
+  content: '';
+  transform: translateY(-5px) rotate(-10deg);
+  transition: transform 0.35s var(--out);
+}
+
+.pro::after {
+  left: calc(50% - 1px);
+  background: var(--amber);
+  transform: translateY(-5px) rotate(10deg);
+}
+
+.pro:is(:hover, :focus-visible, [aria-current])::before {
+  transform: translateY(-9px) rotate(-16deg);
+}
+
+.pro:is(:hover, :focus-visible, [aria-current])::after {
+  transform: translateY(-9px) rotate(16deg);
 }
 
 /* The story: one canvas behind every chapter of it */
@@ -1752,6 +1799,11 @@ progress {
 
   .lid nav a {
     padding: 12px 9px;
+  }
+
+  .lid nav .pro {
+    margin: 0 0 0 2px;
+    padding: 9px 13px 11px;
   }
 
   .brand span {

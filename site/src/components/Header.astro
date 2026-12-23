@@ -8,9 +8,9 @@ interface Props {
 const { plain = false } = Astro.props;
 const links = [
   ['Features', '/#features'],
-  ['Pro', '/pro/'],
   ['Tools', '/tools/'],
   ['GitHub', repo],
+  ['Pro', '/pro/'],
 ];
 ---
 
@@ -20,7 +20,7 @@ const links = [
     {!plain && (
       <>
         <nav aria-label="Main">
-          {links.map(([title, href]) => <a href={href} aria-current={href === Astro.url.pathname ? 'page' : undefined}>{title}</a>)}
+          {links.map(([title, href]) => <a class:list={{ pro: title === 'Pro' }} href={href} aria-current={href === Astro.url.pathname ? 'page' : undefined}>{title}</a>)}
         </nav>
         <a class="button small" href={dmg}>Download</a>
       </>

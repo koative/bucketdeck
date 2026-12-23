@@ -127,9 +127,9 @@ The previous world, "The Straight Mac Page" (white, grey bands, system type, blu
 
 Whole sections are painted. A ground is **blue**, **deep**, **pale** or **paper**, and neighbours differ.
 
-- **Blue** is the brand and the first thing anyone sees. It is also the only button colour. On blue and deep grounds the button turns white.
+- **Blue** is the brand and the first thing anyone sees. It is also the only button colour, apart from Pro in the lid. On blue and deep grounds the button turns white.
 - **Deep** is for the wall of keys, Pro on the home page, promises, the footer and code.
-- **Violet, teal and indigo** come from the app's bucket hues, and **amber** from its pictures. One job panel each, never as text on white. Amber carries ink, the others white.
+- **Violet, teal and indigo** come from the app's bucket hues, and **amber** from its pictures. One job panel each, never as text on white. Violet is also Pro’s colour, in the app and in the lid. Amber carries ink, the others white.
 - **Tiles** are coloured by kind, with coral, violet and amber taken from the app icon's cards, and teal archives and blue documents as in Storage Overview. There are two sets, because the pale one disappears on blue. Both are in `site/src/story/palette.ts`.
 - **Hidden orange** means stored and billed but in no folder. It is used for nothing else.
 
@@ -162,7 +162,7 @@ Flat on top and round below, like the bucket in the icon. Buttons, panels, code,
 
 ## Components
 
-- **Lid:** the white header hanging from the top edge, with the flat mark.
+- **Lid:** the white header hanging from the top edge, with the flat mark. Pro stands last, next to the download, as a small violet bucket with two of the icon’s cards looking out. They rise when it is pointed at, focused or the current page.
 - **Button:** a small bucket. `.small` for Copy, `.quiet` for the second choice. Other links are underlined text.
 - **Job:** a hue, a title, two sentences and a real window.
 - **Tool:** labelled inputs on white, a result that updates as you type, code blocks with Copy. Problems are written under the field they belong to.
