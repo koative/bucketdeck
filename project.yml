@@ -86,6 +86,7 @@ targets:
       - App/Insight/InsightTarget.swift
       - App/Insight/Treemap.swift
       - App/Intents/FavoriteEntity.swift
+      - App/Resources/Credits.html
       - path: docs/demo-assets/studio
         type: folder
         buildPhase: resources

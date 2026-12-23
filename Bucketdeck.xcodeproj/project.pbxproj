@@ -90,6 +90,7 @@
 		87A30F1C6A92030CA6B1EBBB /* TransferCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEB2F39DEDF386C809A9793C /* TransferCenter.swift */; };
 		8D980C81500250CA6A096322 /* KeychainCredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3873356B357BC59A6F3E11A /* KeychainCredentialStore.swift */; };
 		912741781F4E86BB4A700237 /* SampleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEF42BF0563A66B349BF4B0D /* SampleTests.swift */; };
+		91BF4FA5CF4519D7CB14B639 /* Credits.html in Resources */ = {isa = PBXBuildFile; fileRef = EA9461E9E1045402E0C9A4D5 /* Credits.html */; };
 		985C545E4B08B3CD2E0187F5 /* CoverHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 427A7560F84A8E555BE56DCA /* CoverHeader.swift */; };
 		9915E80A74ED79409C2704B3 /* BucketStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70E9EF4BC2282B6F7E5BBEE1 /* BucketStyle.swift */; };
 		9B159558896F45F505E4CF52 /* Updates.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF6A81DFF1FEC1670A4DCDE9 /* Updates.swift */; };
@@ -127,6 +128,7 @@
 		E1F119BE4E660AC03046F771 /* FileKind.swift in Sources */ = {isa = PBXBuildFile; fileRef = A437877E269D261715ABFB4E /* FileKind.swift */; };
 		E54BECCC03379FD6E97BC980 /* InsightTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEDCE2E2315D22F27FD20267 /* InsightTarget.swift */; };
 		E7194B96D041921E9D61B4E8 /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2165D323408F2D243DB6733 /* Library.swift */; };
+		EA7392325BCD42616491E410 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 40E04E2C90FC6E4512F07039 /* PrivacyInfo.xcprivacy */; };
 		EAD7AAF6C1BA59C2996BC339 /* AppLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 970C4C5A4BDAEEA14E152F36 /* AppLock.swift */; };
 		EC7273F32843C6C72F491CD3 /* BucketdeckApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D28A63C706F1F835A6C3440 /* BucketdeckApp.swift */; };
 		ECEEBF9AA42A4A4E147786E5 /* ObjectInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61AB81828D93DC6B19EED836 /* ObjectInspectorView.swift */; };
@@ -176,6 +178,7 @@
 		354063F9EE23F100905DE461 /* MobileIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileIntents.swift; sourceTree = "<group>"; };
 		3A32AF7F631B059D34D685B4 /* StorageOverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageOverviewView.swift; sourceTree = "<group>"; };
 		3B6FB928FCB2260CA9107AF9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		40E04E2C90FC6E4512F07039 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		4183AA1F47F9ABC44551BFA3 /* Concurrency.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Concurrency.swift; sourceTree = "<group>"; };
 		427A7560F84A8E555BE56DCA /* CoverHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverHeader.swift; sourceTree = "<group>"; };
 		47785EF34D1818187F7F8072 /* StorageClassName.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageClassName.swift; sourceTree = "<group>"; };
@@ -492,6 +495,7 @@
 				6F3F478A39C7B35BE17E7AF4 /* MobileSettings.swift */,
 				DD79C2CFE767FFB797C10D92 /* MoveSheet.swift */,
 				349A39BB8FD803BDC73FE3CA /* PreviewPager.swift */,
+				40E04E2C90FC6E4512F07039 /* PrivacyInfo.xcprivacy */,
 				C005C926B0B96D586933823E /* RemoteFile.swift */,
 				ED101DA0D41C3B3BC4D5579B /* RootView.swift */,
 				170C5DB1FECD74C03CF22E65 /* SearchView.swift */,
@@ -645,6 +649,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				9CCF17B32749DFF33AA7A40E /* AppIcon.icon in Resources */,
+				91BF4FA5CF4519D7CB14B639 /* Credits.html in Resources */,
+				EA7392325BCD42616491E410 /* PrivacyInfo.xcprivacy in Resources */,
 				7102035DF83805B76E3D028F /* studio in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

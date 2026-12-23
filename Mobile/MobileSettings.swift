@@ -1,5 +1,6 @@
 import BucketdeckCore
 import SwiftUI
+import WebKit
 
 struct MobileSettings: View {
   @Environment(\.dismiss) private var dismiss
@@ -29,8 +30,14 @@ struct MobileSettings: View {
           Text("Asks for Face ID, Touch ID or your passcode when you come back to the app.")
         }
         Section {
+          Link("Help and contact", destination: URL(string: "https://bucketdeck.com/support/")!)
           Link("Privacy", destination: URL(string: "https://bucketdeck.com/privacy/")!)
           Link("Source code", destination: URL(string: "https://github.com/koative/bucketdeck")!)
+          NavigationLink("Open-source licenses") {
+            WebView(url: Bundle.main.url(forResource: "Credits", withExtension: "html"))
+              .navigationTitle("Licenses")
+              .navigationBarTitleDisplayMode(.inline)
+          }
           LabeledContent(
             "Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
         } footer: {
