@@ -3,7 +3,7 @@ import { files, photoPaths, rows } from '../story/files';
 import { folders, gigabytes } from '../story/layouts';
 import { onBlue, onPale } from '../story/palette';
 import { sum } from '../story/bucket';
-import { dmg, repo } from '../data/links';
+import { dmg } from '../data/links';
 
 const { release } = Astro.props as { release: string };
 const all = folders(files);
@@ -29,7 +29,7 @@ const legend = (colors: Record<string, string>) => Object.entries(colors).map(([
     </p>
     <div class="actions">
       <a class="button" href={dmg}>Download for macOS</a>
-      <a href={repo}>View on GitHub</a>
+      <a href="#pro">See what Pro adds</a>
     </div>
     <p class="fine">{release} · Free · Open source, except Pro · macOS 26 or later · Signed and notarized</p>
     <noscript><img src="/story/bucket.svg" alt="" width="1200" height="760" /></noscript>
@@ -96,7 +96,7 @@ const legend = (colors: Record<string, string>) => Object.entries(colors).map(([
     <div class="words centre">
       <h2 id="flight-title">Then take it anywhere.</h2>
       <p class="lede">
-        Pro copies a folder or a whole bucket from one provider to another, with its types and metadata. Stop it when you
+        <a href="/pro/">Pro</a> copies a folder or a whole bucket from one provider to another, with its types and metadata. Stop it when you
         like: it picks up where it left off.
       </p>
       <noscript><img src="/story/copy.svg" alt="" width="1200" height="760" /></noscript>

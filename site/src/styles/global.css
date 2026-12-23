@@ -408,9 +408,10 @@ kbd {
   color: #ecf2ff;
 }
 
+/* Ends before the fullest bucket, which stands as high as these words. */
 .words.high {
   top: 104px;
-  width: min(38vw, 620px);
+  width: min(36vw, 540px);
 }
 
 .words.centre {
@@ -637,7 +638,7 @@ figcaption {
 
 .pro-item > p {
   max-width: 34em;
-  color: var(--ink-2);
+  color: #ecf2ff;
 }
 
 .pro-item .window {

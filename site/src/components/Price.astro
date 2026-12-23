@@ -22,5 +22,6 @@ const { linked = false } = Astro.props;
     {linked && <a href="/pro/">Everything in Pro</a>}
     {!linked && checkoutURL && <a href={dmg}>Download and try it first</a>}
   </div>
+  {checkoutURL && <p class="fine">Sales tax or VAT is added at checkout where it applies.</p>}
   {!checkoutURL && !linked && <p class="fine">The shop isn’t open yet. Until it is, the trial is the way to use Pro.</p>}
 </div>

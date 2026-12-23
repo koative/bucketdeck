@@ -84,6 +84,21 @@ const pro = [
   },
 ];
 
+const steps = [
+  {
+    title: 'Try it first.',
+    text: 'Choose any Pro feature in the app and start the trial. When it ends, nothing is charged and the free app keeps working.',
+  },
+  {
+    title: 'Pay once.',
+    text: `${checkoutURL ? 'Pay' : 'The shop isn’t open yet. When it is, you pay'} $${price}, plus tax where it applies, through Stripe. Your license key is on the next page.`,
+  },
+  {
+    title: 'Open your key.',
+    text: 'One click on that page opens it in Bucketdeck. The app checks it on your Mac, so Pro works offline and on every Mac you use yourself.',
+  },
+];
+
 // Portrait screens of the iPhone app; the section shows the ones that exist.
 const screens = import.meta.glob<{ default: ImageMetadata }>('../../../docs/media/ios/*.png', { eager: true });
 const phone = [
@@ -232,6 +247,27 @@ const data = [
       <p class="fine jobs-note">Real Bucketdeck windows. All four are in the free app.</p>
     </section>
 
+    <section class="section on-deep" id="pro" aria-labelledby="pro-title">
+      <div class="pro-grid">
+        <div class="pro-side">
+          <h2 id="pro-title">Pro, for when buckets are part of the job.</h2>
+          <Price linked />
+        </div>
+        <div class="pro-list">
+          {pro.map(({ title, text, image, phone, width, alt }) => (
+            <article class="pro-item">
+              <h3>{title}</h3>
+              <p>{text}</p>
+              <figure class="window"><Shot src={image} phone={phone} phoneWidth={630} width={width} alt={alt} /></figure>
+            </article>
+          ))}
+        </div>
+      </div>
+      <ol class="promises">
+        {steps.map(({ title, text }) => <li><h3>{title}</h3><p>{text}</p></li>)}
+      </ol>
+    </section>
+
     <section class="section on-paper" id="mac" aria-labelledby="mac-title">
       <div class="split">
         <div class="split-head">
@@ -272,24 +308,6 @@ const data = [
             ))}
           </div>
         )}
-      </div>
-    </section>
-
-    <section class="section on-pale" id="pro" aria-labelledby="pro-title">
-      <div class="pro-grid">
-        <div class="pro-side">
-          <h2 id="pro-title">Pro, for when buckets are part of the job.</h2>
-          <Price linked />
-        </div>
-        <div class="pro-list">
-          {pro.map(({ title, text, image, phone, width, alt }) => (
-            <article class="pro-item">
-              <h3>{title}</h3>
-              <p>{text}</p>
-              <figure class="window"><Shot src={image} phone={phone} phoneWidth={630} width={width} alt={alt} /></figure>
-            </article>
-          ))}
-        </div>
       </div>
     </section>
 
