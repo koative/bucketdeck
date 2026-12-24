@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { readdirSync, statSync } from 'node:fs';
 import { sampleBucket, sum } from './bucket';
 
-const studio = `${import.meta.dir}/../../../docs/demo-assets/studio`;
+const studio = `${import.meta.dir}/../../../Shared/Demo/studio`;
 const assets = readdirSync(studio).filter((name) => !name.startsWith('.')).sort().map((name) => ({ name, bytes: statSync(`${studio}/${name}`).size }));
 const files = sampleBucket(assets);
 

@@ -327,7 +327,7 @@ struct VersionsSection: View {
 
   @State private var history: ObjectHistory?
 
-  // ponytail: newest 1,000 versions, page further on demand if someone needs more.
+  // shortcut: newest 1,000 versions, page further on demand if someone needs more.
   private static let limit = 1000
 
   var body: some View {

@@ -2,10 +2,10 @@
 
 Fictional sample objects for the app's sample bucket, screenshots and local S3 testing. They contain no user data or credentials.
 
-`studio/` holds twelve product shots and two short films from the autumn 2026 campaign of Kestrel, a design brand that doesn't exist. They are renders, drawn entirely by [`studio.py`](studio.py): no stock photos, no image model, no third-party rights. Change a scene there and render it again:
+[`Shared/Demo/studio`](../../Shared/Demo/studio) holds twelve product shots and two short films from the autumn 2026 campaign of Kestrel, a design brand that doesn't exist. They are renders, drawn entirely by [`studio.py`](studio.py): no stock photos, no image model, no third-party rights. Change a scene there and render it again:
 
 ```sh
-blender -b -P docs/demo-assets/studio.py -- docs/demo-assets/studio aw26-lamp   # one picture; all of them without a name
+blender -b -P scripts/artwork/studio.py -- Shared/Demo/studio aw26-lamp   # one picture; all of them without a name
 ```
 
 ## The website's pictures
@@ -13,11 +13,11 @@ blender -b -P docs/demo-assets/studio.py -- docs/demo-assets/studio aw26-lamp   
 [`stage.py`](stage.py) builds the website's sets from the same things: the glass bucket with every file of the sample in it (`lit`, `dark`, `empty`, `tipped`, and `alone` without its paper), the size map with its lid (`cost-lid`, `cost-box`), the price of Pro as a lamp (`pro-on`, `pro-off`; the number comes from `site/src/data/pro.ts`), the things turning (`things`) and the keycaps (`keys`). [`props.py`](props.py) renders the single things that stand on the pages: a van, a padlock, a telephone. [`pack.ts`](pack.ts) fits them to the page's colors and writes them to `site/src/assets/set/`:
 
 ```sh
-blender -b -P docs/demo-assets/stage.py -- <folder> lit dark empty alone tipped cost-lid cost-box pro-on pro-off
-blender -b -P docs/demo-assets/stage.py -- <folder> things > <folder>/places.txt
-blender -b -P docs/demo-assets/stage.py -- <folder> keys
-blender -b -P docs/demo-assets/props.py -- <folder>/props
-bun docs/demo-assets/pack.ts <folder>   # or only some: bucket, pro, props, cost, tipped, keys, things, banner
+blender -b -P scripts/artwork/stage.py -- <folder> lit dark empty alone tipped cost-lid cost-box pro-on pro-off
+blender -b -P scripts/artwork/stage.py -- <folder> things > <folder>/places.txt
+blender -b -P scripts/artwork/stage.py -- <folder> keys
+blender -b -P scripts/artwork/props.py -- <folder>/props
+bun scripts/artwork/pack.ts <folder>   # or only some: bucket, pro, props, cost, tipped, keys, things, banner
 ```
 
 Name a set, a key or a prop to do only that one. For `banner`, see [`brand/README.md`](../../brand/README.md).

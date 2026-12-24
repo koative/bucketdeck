@@ -1,6 +1,6 @@
 #!/bin/sh
 # Fills two disposable buckets with the fictional Kestrel demo: campaign media in the studio bucket and
-# generated backups, logs, releases, exports and uploads in the platform bucket. See docs/demo-assets/README.md.
+# generated backups, logs, releases, exports and uploads in the platform bucket. See scripts/artwork/README.md.
 set -eu
 
 : "${BUCKETDECK_DEMO_ENDPOINT:?Set the S3 endpoint URL}"
@@ -31,12 +31,12 @@ add() { printf '%s\n%s\n' "$1" "$2" >> "$list"; }
 sparse() { dd if=/dev/zero of="$1" bs=1 count=0 seek="$2"m 2>/dev/null; }
 
 # Studio: the autumn campaign's pictures and films.
-for file in "$root"/docs/demo-assets/studio/*; do
+for file in "$root"/Shared/Demo/studio/*; do
   [ ! -f "$file" ] || add "$file" "$studio/campaigns/2026-autumn/${file##*/}"
 done
 
 # The autumn campaign's selects as one real ZIP, and its shot list as a PDF.
-set -- "$root"/docs/demo-assets/studio/*.jpg
+set -- "$root"/Shared/Demo/studio/*.jpg
 if [ -f "$1" ]; then
   zip -q -0 -j "$work/aw26-selects.zip" "$@"
   add "$work/aw26-selects.zip" "$studio/campaigns/2026-autumn/aw26-selects.zip"
@@ -98,7 +98,7 @@ done
 # Customer uploads: full-size copies of the demo photos under random IDs.
 i=0
 while [ $i -lt 1800 ]; do
-  for file in "$root"/docs/demo-assets/studio/*.jpg; do
+  for file in "$root"/Shared/Demo/studio/*.jpg; do
     [ -f "$file" ] && [ $i -lt 1800 ] || continue
     add "$file" "$platform/user-uploads/$(uuidgen | tr 'A-Z' 'a-z').${file##*.}"
     i=$((i + 1))

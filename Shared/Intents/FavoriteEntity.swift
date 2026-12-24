@@ -71,7 +71,7 @@ enum FavoritesIndex {
     pending = Task { [previous = pending] in
       await previous?.value
       let index = CSSearchableIndex.default()
-      // ponytail: delete-all then reindex, diff ids if favorites ever number in the thousands
+      // shortcut: delete-all then reindex, diff ids if favorites ever number in the thousands
       try? await index.deleteAppEntities(ofType: FavoriteEntity.self)
       try? await index.indexAppEntities(entities)
     }

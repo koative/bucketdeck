@@ -21,7 +21,7 @@ struct ChangePresentations: ViewModifier {
         MoveSheet(target: target, browser: browser)
       }
       // Its buttons answer the prompt; the controller clears `conflict` itself, then shows the next queued one.
-      .sheet(item: Binding(get: { browser.conflict }, set: { _ in })) { prompt in
+      .sheet(item: Binding(get: { browser.transfers.conflict }, set: { _ in })) { prompt in
         ConflictSheet(prompt: prompt, browser: browser)
           .id(prompt.id)
       }
@@ -274,7 +274,7 @@ struct ConflictSheet: View {
         Toggle("Apply to all \(countLabel(prompt.remaining + 1, "conflict"))", isOn: $appliesToAll)
       }
       HStack {
-        Button("Cancel") { browser.cancelTransfer(prompt.transferID) }
+        Button("Cancel") { browser.transfers.cancel(prompt.transferID) }
           .keyboardShortcut(.cancelAction)
         Spacer()
         Button("Skip") { resolve(.skip) }
@@ -289,6 +289,6 @@ struct ConflictSheet: View {
   }
 
   private func resolve(_ choice: ConflictChoice) {
-    browser.resolveConflict(choice, applyToAll: appliesToAll)
+    browser.transfers.resolveConflict(choice, applyToAll: appliesToAll)
   }
 }

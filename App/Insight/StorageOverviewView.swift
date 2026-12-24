@@ -540,7 +540,7 @@ private struct TreemapView: View {
   let open: (StorageSummary.Node) -> Void
   @State private var hovered: StorageSummary.Node.ID?
 
-  // ponytail: largest 300 tiles plus one "more" tile; smaller ones would be sub-pixel anyway and the
+  // shortcut: largest 300 tiles plus one "more" tile; smaller ones would be sub-pixel anyway and the
   // list view shows every child.
   private static let tileLimit = 300
 

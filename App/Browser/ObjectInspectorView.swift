@@ -153,7 +153,7 @@ struct ObjectInspectorView: View {
           }
 
           if let object = row.object {
-            // ponytail: range reads have no version parameter, so photo info shows for current files only.
+            // shortcut: range reads have no version parameter, so photo info shows for current files only.
             if isImage, row.versionID == nil {
               PhotoInfoSection(key: object.key, model: model)
             }

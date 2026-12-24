@@ -2,7 +2,7 @@
 import { readdirSync, statSync } from 'node:fs';
 import { sampleBucket } from './bucket';
 
-const studio = '../docs/demo-assets/studio';
+const studio = '../Shared/Demo/studio';
 const assets = readdirSync(studio)
   .filter((name) => /\.(jpg|mp4)$/.test(name))
   .sort()

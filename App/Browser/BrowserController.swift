@@ -1,110 +1,11 @@
 import AppKit
 import BucketdeckCore
-import CoreTransferable
 import Observation
 import SwiftUI
-import UniformTypeIdentifiers
 
 enum BrowserLayout: String {
   case grid
   case list
-}
-
-struct EditorTarget: Identifiable {
-  let id = UUID()
-  let profile: ConnectionProfile?
-  /// The service a new connection starts with.
-  var provider = ProviderPreset.amazon
-}
-
-/// `move` = rename or move (copy, then delete the source); `copy` = ⌥-drop copies; `restore` = copy an old
-/// version onto its key.
-enum TransferKind {
-  case download, upload, move, copy, restore, delete
-}
-
-struct TransferResult {
-  let message: String
-  let succeeded: Bool
-  /// Shown in Finder on request: the downloaded file or folder.
-  let reveal: URL?
-  let failedKeys: [String]
-}
-
-/// One download or write in the transfers bar; several run at once. `result` is set once it has finished.
-@MainActor @Observable
-final class Transfer: Identifiable {
-  let id = UUID()
-  let kind: TransferKind
-  /// Nil for several files.
-  let name: String?
-  var progress: BatchDownloadProgress { didSet { onChange?() } }
-  fileprivate(set) var result: TransferResult? { didSet { onChange?() } }
-  @ObservationIgnored fileprivate var onChange: (@MainActor () -> Void)?
-  @ObservationIgnored fileprivate var task: Task<Void, Never>?
-
-  fileprivate init(kind: TransferKind, name: String?, progress: BatchDownloadProgress) {
-    self.kind = kind
-    self.name = name
-    self.progress = progress
-  }
-
-  var isRunning: Bool { result == nil }
-}
-
-/// Finder-style prompt shown while an upload or move waits for an answer.
-struct ConflictPrompt: Identifiable {
-  let id: UUID
-  /// The waiting transfer; cancelling it withdraws the prompt.
-  let transferID: Transfer.ID
-  /// The file name, as the user knows it.
-  let name: String
-  /// The destination key that already exists.
-  let key: String
-  /// Always false: folders merge, files conflict.
-  let isFolder: Bool
-  /// Conflicts after this one in the same operation, for "Apply to all".
-  let remaining: Int
-}
-
-struct RenameTarget: Identifiable {
-  let id: BrowserRow.ID
-  let name: String
-  let isFolder: Bool
-}
-
-struct MoveTarget: Identifiable {
-  let id = UUID()
-  let ids: Set<BrowserRow.ID>
-  let names: [String]
-}
-
-struct DeleteConfirmation: Identifiable {
-  let id = UUID()
-  let ids: Set<BrowserRow.ID>
-  /// "Delete “photo.jpg”?" or "Delete 3 items?".
-  let title: String
-  /// Nil when unknown.
-  let versioning: BucketVersioning?
-}
-
-struct MetadataTarget: Identifiable {
-  let id = UUID()
-  let object: ObjectSummary
-  let headers: ObjectHeaders
-  /// Nil when tagging is unsupported or denied: tags aren't editable then.
-  let tags: [String: String]?
-}
-
-struct PreviewFailure {
-  let id: BrowserRow.ID
-  let message: String
-}
-
-struct ShareTarget: Identifiable {
-  let object: ObjectSummary
-  let versionID: String?
-  let id = UUID()
 }
 
 /// Previous-versions views of the current folder, built from `FolderHistory`.
@@ -113,44 +14,6 @@ enum HistoryMode: Equatable {
   case deleted
   /// The folder's files as they were at the date.
   case asOf(Date)
-}
-
-/// Back/Forward over visited locations. An entry is committed only once its location has loaded.
-struct LocationHistory {
-  private(set) var locations: [S3Location] = []
-  private(set) var index = -1
-  private var pending: Int?
-
-  var canGoBack: Bool { index > 0 }
-  var canGoForward: Bool { index + 1 < locations.count }
-
-  mutating func back() -> S3Location? { step(-1) }
-  mutating func forward() -> S3Location? { step(1) }
-
-  mutating func visit(_ location: S3Location?) {
-    defer { pending = nil }
-    guard let location else {
-      locations = []
-      index = -1
-      return
-    }
-    if let pending, locations[pending] == location {
-      index = pending
-      return
-    }
-    if locations.indices.contains(index), locations[index] == location { return }
-    locations.removeSubrange((index + 1)...)
-    locations.append(location)
-    index += 1
-  }
-
-  /// Steps from a still-loading Back/Forward target, so repeated presses keep going.
-  private mutating func step(_ offset: Int) -> S3Location? {
-    let target = (pending ?? index) + offset
-    guard locations.indices.contains(target) else { return nil }
-    pending = target
-    return locations[target]
-  }
 }
 
 /// Window-level browser UI state shared by the views and the menu commands.
@@ -214,17 +77,9 @@ final class BrowserController {
   }
   private(set) var preparingPreview: ObjectSummary?
   private(set) var previewFailure: PreviewFailure?
-  /// Running and finished transfers, oldest first.
-  private(set) var transfers: [Transfer] = []
+  let transfers = TransferList()
   /// Bumped after every finished write, so views reload details and versions.
   private(set) var changeGeneration = 0
-  /// Prompts of transfers waiting in `askConflict`, oldest first; one dialog at a time shows the first.
-  private var pendingConflicts:
-    [(prompt: ConflictPrompt, answer: CheckedContinuation<ConflictAnswer?, Never>)] =
-      []
-  var conflicts: [ConflictPrompt] { pendingConflicts.map(\.prompt) }
-  /// Shown as a dialog until answered or its transfer is cancelled.
-  var conflict: ConflictPrompt? { pendingConflicts.first?.prompt }
   /// New Folder sheet while set.
   var newFolderParent: S3Location?
   var renameTarget: RenameTarget?
@@ -235,8 +90,6 @@ final class BrowserController {
   var deleteConfirmation: DeleteConfirmation?
   var metadataTarget: MetadataTarget?
 
-  /// Notifications and Dock progress; nil in tests.
-  @ObservationIgnored var attention: Attention?
   #if PRO
     @ObservationIgnored var pro: ProStore?
   #endif
@@ -267,7 +120,7 @@ final class BrowserController {
       || shareTarget != nil
       || newFolderParent != nil
       || renameTarget != nil || moveTarget != nil
-      || metadataTarget != nil || conflict != nil
+      || metadataTarget != nil || transfers.conflict != nil
       || deleteConfirmation != nil
   }
 
@@ -288,7 +141,7 @@ final class BrowserController {
   }
 
   /// Every row of the current view, unfiltered; the source for lookups by ID.
-  // ponytail: rebuilt per call (history modes re-run VersionTimeline, O(versions)); cache per
+  // shortcut: rebuilt per call (history modes re-run VersionTimeline, O(versions)); cache per
   // history/listing change if folders with ~100k versions feel slow.
   private func unsortedRows() -> [BrowserRow] {
     if let deepSearch {
@@ -298,7 +151,7 @@ final class BrowserController {
     var prefixes = model.browser.prefixes
     var files: [BrowserRow]
     if let historyMode, let folderHistory, folderHistory.location == location {
-      // ponytail: folders aren't time-filtered (any that ever held a version shows); recurse if needed.
+      // shortcut: folders aren't time-filtered (any that ever held a version shows); recurse if needed.
       let listed = Set(prefixes.map { Array($0.utf8) })
       prefixes += folderHistory.prefixes.filter { !listed.contains(Array($0.utf8)) }
       files = Self.versionRows(
@@ -411,6 +264,11 @@ final class BrowserController {
     unsortedRows().filter { !$0.isFolder && ids.contains($0.id) }
   }
 
+  /// Listed rows among `ids`, folders included.
+  func listedRows(for ids: Set<BrowserRow.ID>) -> [BrowserRow] {
+    unsortedRows().filter { ids.contains($0.id) }
+  }
+
   /// The folder `id` names in the current bucket; nil for files.
   func location(of id: BrowserRow.ID) -> S3Location? {
     guard id.isFolder, let bucket = model.browser.location?.bucket else { return nil }
@@ -502,7 +360,7 @@ final class BrowserController {
       pendingReveal = BrowserRow.ID(isFolder: false, key: Array(key.utf8))
     }
     guard let pending = pendingReveal else { return }
-    // ponytail: only finds items on loaded pages; page on until found if deep links into huge folders matter.
+    // shortcut: only finds items on loaded pages; page on until found if deep links into huge folders matter.
     guard let id = Self.revealTarget(pending, in: unsortedRows().map(\.id)) else {
       // History rows appear only once the folder's versions have loaded.
       if historyMode == nil || folderHistory?.isRunning != true { pendingReveal = nil }
@@ -614,6 +472,16 @@ final class BrowserController {
     selection.formIntersection(ids)
   }
 
+  /// Reloads what a write changed and selects `id` when given (an item of the shown folder).
+  func finishWrite(selecting id: BrowserRow.ID? = nil) {
+    changeGeneration += 1
+    refresh()
+    if let id {
+      selection = [id]
+      anchor = id
+    }
+  }
+
   // MARK: Quick Look
 
   /// The one selected file.
@@ -671,549 +539,6 @@ final class BrowserController {
     previewFailure = nil
   }
 
-  // MARK: Transfers
-
-  /// One item, or files among several. Folder downloads fetch current files, so not in history modes.
-  var canDownloadSelection: Bool {
-    selection.contains { !$0.isFolder } || (selection.count == 1 && historyMode == nil)
-  }
-
-  func downloadSelection() {
-    download(selection)
-  }
-
-  /// A single folder → folder download; otherwise the files among `ids`, each at its row's version.
-  func download(_ ids: Set<BrowserRow.ID>) {
-    if ids.count == 1, let folder = ids.first.flatMap(location(of:)) {
-      downloadFolder(folder)
-      return
-    }
-    let rows = fileRows(for: ids)
-    guard !rows.isEmpty, let source = model.downloadSource() else { return }
-    if rows.count == 1, let object = rows[0].object {
-      save(object, versionID: rows[0].versionID, from: source)
-    } else {
-      let versionIDs = Dictionary(
-        rows.compactMap { row in row.versionID.map { (row.id.key, $0) } },
-        uniquingKeysWith: { first, _ in first })
-      save(rows.compactMap(\.object), versionIDs: versionIDs, from: source)
-    }
-  }
-
-  /// One file at `versionID` (nil = current) through a save panel.
-  func download(_ object: ObjectSummary, versionID: String?) {
-    guard let source = model.downloadSource() else { return }
-    save(object, versionID: versionID, from: source)
-  }
-
-  /// Recreates the folder and everything below it inside a chosen local folder. Current files only, so
-  /// not offered in history modes.
-  func downloadFolder(_ location: S3Location) {
-    guard historyMode == nil, let source = model.downloadSource() else { return }
-    let name = location.displayName
-    let panel = NSOpenPanel()
-    panel.canChooseDirectories = true
-    panel.canChooseFiles = false
-    panel.canCreateDirectories = true
-    panel.prompt = "Download"
-    panel.message = "Bucketdeck will create a folder named “\(name)” here with everything inside it."
-    Task {
-      guard let directory = await choose(panel) else { return }
-      start(.download, name: name, Self.preparing) { transfer in
-        let result = try await FolderDownloader(repository: self.model.repository).download(
-          location, from: source, into: directory
-        ) { transfer.progress = $0 }
-        return Self.finished(result)
-      }
-    }
-  }
-
-  /// Stops the transfer; its waiting conflict prompts are withdrawn so it can stop.
-  func cancelTransfer(_ id: Transfer.ID) {
-    transfers.first { $0.id == id }?.task?.cancel()
-    let withdrawn = pendingConflicts.filter { $0.prompt.transferID == id }
-    pendingConflicts.removeAll { $0.prompt.transferID == id }
-    for conflict in withdrawn { conflict.answer.resume(returning: nil) }
-  }
-
-  /// Removes a finished transfer from the bar.
-  func dismissTransfer(_ id: Transfer.ID) {
-    transfers.removeAll { $0.id == id && !$0.isRunning }
-  }
-
-  func clearFinishedTransfers() {
-    transfers.removeAll { !$0.isRunning }
-  }
-
-  private func save(_ object: ObjectSummary, versionID: String?, from source: AppModel.DownloadSource) {
-    let panel = NSSavePanel()
-    panel.nameFieldStringValue = PreviewFileName.from(objectKey: object.key)
-    panel.canCreateDirectories = true
-    Task {
-      guard let destination = await choose(panel) else { return }
-      let name = destination.lastPathComponent
-      let total = object.size
-      let initial = BatchDownloadProgress(
-        completedFiles: 0, totalFiles: 1, receivedBytes: 0, totalBytes: total)
-      start(.download, name: name, initial) { transfer in
-        try await self.model.download(
-          object, versionID: versionID, from: source, to: destination, maximumBytes: .max
-        ) { bytes in
-          transfer.progress = BatchDownloadProgress(
-            completedFiles: 0, totalFiles: 1, receivedBytes: bytes, totalBytes: total)
-        }
-        return TransferResult(
-          message: "Downloaded \(name)", succeeded: true, reveal: destination, failedKeys: [])
-      }
-    }
-  }
-
-  private func save(
-    _ objects: [ObjectSummary], versionIDs: [[UInt8]: String], from source: AppModel.DownloadSource
-  ) {
-    let panel = NSOpenPanel()
-    panel.canChooseDirectories = true
-    panel.canChooseFiles = false
-    panel.canCreateDirectories = true
-    panel.prompt = "Download"
-    panel.message = "Bucketdeck will create a new folder here for the \(countLabel(objects.count, "file"))."
-    Task {
-      guard let directory = await choose(panel) else { return }
-      let total = objects.reduce(Int64.zero) { $0 + $1.size }
-      let initial = BatchDownloadProgress(
-        completedFiles: 0, totalFiles: objects.count, receivedBytes: 0, totalBytes: total)
-      start(.download, name: nil, initial) { transfer in
-        let result = try await self.model.downloadSelected(
-          objects, versionIDs: versionIDs, from: source, into: directory
-        ) { transfer.progress = $0 }
-        return Self.finished(result)
-      }
-    }
-  }
-
-  /// Sheet on the browser window (app-modal when it's closed); the chosen URL, nil when cancelled.
-  private func choose(_ panel: NSSavePanel) async -> URL? {
-    let response: NSApplication.ModalResponse
-    if let window, window.isVisible {
-      response = await panel.beginSheetModal(for: window)
-    } else {
-      response = panel.runModal()
-    }
-    return response == .OK ? panel.url : nil
-  }
-
-  private static func finished(_ result: BatchDownloadResult) -> TransferResult {
-    let downloaded = countLabel(result.downloaded, "file")
-    let message =
-      result.cancelled
-      ? "Stopped after \(downloaded)"
-      : result.failedKeys.isEmpty
-        ? "Downloaded \(downloaded)"
-        : "Downloaded \(downloaded) · \(result.failedKeys.count.formatted()) failed"
-    return TransferResult(
-      message: message, succeeded: !result.cancelled && result.failedKeys.isEmpty,
-      reveal: result.directory, failedKeys: result.failedKeys)
-  }
-
-  static func finished(_ result: ChangeResult, _ verb: String) -> TransferResult {
-    let done = countLabel(result.done, "file")
-    let message =
-      result.cancelled
-      ? "Stopped after \(done)"
-      : result.failedKeys.isEmpty
-        ? "\(verb) \(done)"
-        : "\(verb) \(done) · \(result.failedKeys.count.formatted()) failed"
-    return TransferResult(
-      message: message, succeeded: !result.cancelled && result.failedKeys.isEmpty, reveal: nil,
-      failedKeys: result.failedKeys)
-  }
-
-  /// Shown while a transfer lists what it will do.
-  static let preparing = BatchDownloadProgress(
-    completedFiles: 0, totalFiles: 0, receivedBytes: 0, totalBytes: 0)
-
-  /// Adds a running transfer and runs `work` for it. A cancelled transfer that throws leaves the bar.
-  func start(
-    _ kind: TransferKind, name: String?, _ progress: BatchDownloadProgress,
-    _ work: @escaping @MainActor (Transfer) async throws -> TransferResult
-  ) {
-    let transfer = Transfer(kind: kind, name: name, progress: progress)
-    transfer.onChange = { [weak self] in self?.updateDock() }
-    transfers.append(transfer)
-    attention?.prepare()
-    transfer.task = Task {
-      do {
-        transfer.result = try await work(transfer)
-      } catch {
-        let verb =
-          switch kind {
-          case .download: "download"
-          case .upload: "upload"
-          case .move: "move"
-          case .copy: "copy"
-          case .restore: "restore"
-          case .delete: "delete"
-          }
-        if Task.isCancelled {
-          transfers.removeAll { $0 === transfer }
-        } else {
-          transfer.result = TransferResult(
-            message: "Couldn’t \(verb) \(name ?? "the files"). \(AppModel.failure(for: error).message)",
-            succeeded: false, reveal: nil, failedKeys: [])
-        }
-      }
-      transfer.task = nil
-      if let result = transfer.result {
-        attention?.notify(result.succeeded ? "Transfer finished" : "Transfer needs attention", result.message)
-      }
-      updateDock()
-    }
-  }
-
-  private func updateDock() {
-    let running = transfers.filter(\.isRunning)
-    let fractions = running.compactMap(\.progress.fraction)
-    attention?.showProgress(fractions.isEmpty ? nil : fractions.reduce(0, +) / Double(fractions.count))
-  }
-
-  /// Shows `message` as a failed transfer, for actions that never started one.
-  private func showFailure(_ kind: TransferKind, _ message: String) {
-    let transfer = Transfer(kind: kind, name: nil, progress: Self.preparing)
-    transfer.result = TransferResult(message: message, succeeded: false, reveal: nil, failedKeys: [])
-    transfers.append(transfer)
-  }
-
-  // MARK: Changes
-
-  /// Help text for disabled write commands; nil when changes are allowed.
-  var modifyUnavailableReason: String? {
-    guard let profile = model.selectedProfile, model.browser.location != nil else {
-      return "Open a bucket to make changes."
-    }
-    if !profile.allowsChanges {
-      return "This connection is read-only. Edit the connection and turn on Allow Changes."
-    }
-    if historyMode != nil { return "Return to the current files to make changes." }
-    if deepSearch != nil { return "Clear the search to make changes." }
-    return nil
-  }
-
-  /// The connection allows changes and a bucket folder (not history or search results) is shown.
-  var canModify: Bool { modifyUnavailableReason == nil }
-
-  /// The connection to write with; nil unless it allows changes. Every write checks this itself.
-  private func writeSource() -> AppModel.DownloadSource? {
-    guard let source = model.downloadSource(), source.profile.allowsChanges else { return nil }
-    return source
-  }
-
-  /// Connection and folder a write prompt was asked for; an answer arriving after either changed is dropped.
-  private var writeContext: (UUID?, S3Location?) { (model.selectedProfileID, model.browser.location) }
-
-  private func changes(_ source: AppModel.DownloadSource) -> ObjectChanges {
-    ObjectChanges(repository: model.repository, source: source)
-  }
-
-  private static let notReady = "The connection isn’t ready yet. Try again in a moment."
-
-  /// Listed rows among `ids`, folders included.
-  func listedRows(for ids: Set<BrowserRow.ID>) -> [BrowserRow] {
-    unsortedRows().filter { ids.contains($0.id) }
-  }
-
-  /// Shared by the New Folder and Rename sheets; nil when `name` is valid.
-  func validateName(_ name: String) -> String? {
-    ObjectChanges.nameProblem(name)
-  }
-
-  /// Reloads what a write changed and selects `id` when given (an item of the shown folder).
-  func finishWrite(selecting id: BrowserRow.ID? = nil) {
-    changeGeneration += 1
-    refresh()
-    if let id {
-      selection = [id]
-      anchor = id
-    }
-  }
-
-  /// Queues a prompt for `transfer` and waits for `resolveConflict`; nil when the transfer is cancelled instead.
-  private func askConflict(for transfer: Transfer, key: String, remaining: Int) async -> ConflictAnswer? {
-    guard !Task.isCancelled else { return nil }
-    return await withCheckedContinuation { continuation in
-      let prompt = ConflictPrompt(
-        id: UUID(), transferID: transfer.id, name: ObjectChanges.name(of: key), key: key, isFolder: false,
-        remaining: remaining)
-      pendingConflicts.append((prompt, continuation))
-    }
-  }
-
-  /// Answers the prompt on screen (the oldest); the next one, if any, shows after it.
-  func resolveConflict(_ choice: ConflictChoice, applyToAll: Bool) {
-    guard !pendingConflicts.isEmpty else { return }
-    pendingConflicts.removeFirst().answer.resume(returning: (choice, applyToAll))
-  }
-
-  /// Open panel for files and folders to upload into `location` (nil = the current folder).
-  func uploadFiles(into location: S3Location? = nil) {
-    guard canModify, let location = location ?? model.browser.location else { return }
-    let panel = NSOpenPanel()
-    panel.canChooseFiles = true
-    panel.canChooseDirectories = true
-    panel.allowsMultipleSelection = true
-    panel.prompt = "Upload"
-    panel.message = "Choose files and folders to upload to “\(location.displayName)”."
-    Task {
-      guard await choose(panel) != nil else { return }
-      upload(panel.urls, into: location)
-    }
-  }
-
-  /// Uploads files, and folders with everything inside, into `location`; taken names go to `conflict`.
-  func upload(_ urls: [URL], into location: S3Location) {
-    guard canModify, !urls.isEmpty, let source = writeSource(),
-      location.bucket == source.bucket
-    else { return }
-    let changes = changes(source)
-    start(.upload, name: urls.count == 1 ? urls[0].lastPathComponent : nil, Self.preparing) { transfer in
-      let plan = try await changes.uploadPlan(urls, into: location.prefix) {
-        await self.askConflict(for: transfer, key: $0, remaining: $1)
-      }
-      guard let items = plan else { throw CancellationError() }
-      let result = await changes.upload(items) { transfer.progress = $0 }
-      let file = items.count == 1 && items[0].source != nil && location == self.model.browser.location
-      self.finishWrite(selecting: file ? BrowserRow.ID(isFolder: false, key: Array(items[0].key.utf8)) : nil)
-      return Self.finished(result, "Uploaded")
-    }
-  }
-
-  /// New Folder sheet for `location` (nil = the current folder).
-  func requestNewFolder(in location: S3Location? = nil) {
-    guard canModify else { return }
-    newFolderParent = location ?? model.browser.location
-  }
-
-  /// Creates the folder marker "<parent>name/"; nil on success, else what went wrong.
-  func createFolder(named name: String, in parent: S3Location) async -> String? {
-    guard canModify, let source = writeSource(), parent.bucket == source.bucket else {
-      return modifyUnavailableReason ?? "Open “\(parent.bucket)” to make changes there."
-    }
-    if let problem = validateName(name) { return problem }
-    let key = parent.prefix + name + "/"
-    do {
-      guard try await !changes(source).exists(prefix: key) else {
-        return "A folder named “\(name)” already exists here."
-      }
-      try await model.repository.putEmptyObject(
-        profile: source.profile, credentials: source.credentials, bucket: source.bucket, key: key)
-    } catch {
-      return AppModel.failure(for: error).message
-    }
-    newFolderParent = nil
-    finishWrite(
-      selecting: parent == model.browser.location ? BrowserRow.ID(isFolder: true, key: Array(key.utf8)) : nil)
-    return nil
-  }
-
-  func requestRename(_ id: BrowserRow.ID) {
-    guard canModify, let row = listedRows(for: [id]).first else { return }
-    renameTarget = RenameTarget(id: id, name: row.name, isFolder: row.isFolder)
-  }
-
-  /// Renames a file, or every object below a folder, as a transfer; nil once started, else why not. A taken name
-  /// is refused rather than replaced.
-  func rename(_ target: RenameTarget, to newName: String) async -> String? {
-    guard canModify, let source = writeSource() else { return modifyUnavailableReason ?? Self.notReady }
-    if let problem = validateName(newName) { return problem }
-    guard !newName.utf8.elementsEqual(target.name.utf8) else {
-      renameTarget = nil
-      return nil
-    }
-    guard let row = listedRows(for: [target.id]).first else { return "“\(target.name)” is no longer here." }
-    let newKey = ObjectChanges.parentPrefix(of: row.fullKey) + newName + (row.isFolder ? "/" : "")
-    let changes = changes(source)
-    let items: [CopyItem]
-    do {
-      guard let planned = try await changes.renamePlan(row, to: newKey) else {
-        return "An item named “\(newName)” already exists in this folder."
-      }
-      items = planned
-    } catch {
-      return AppModel.failure(for: error).message
-    }
-    guard !items.isEmpty else { return "“\(target.name)” is no longer here." }
-    renameTarget = nil
-    let location = model.browser.location
-    start(.move, name: target.name, Self.preparing) { transfer in
-      let result = await changes.copy(items, deletingSources: true) { transfer.progress = $0 }
-      self.finishWrite(
-        selecting: location == self.model.browser.location
-          ? BrowserRow.ID(isFolder: row.isFolder, key: Array(newKey.utf8)) : nil)
-      guard result.cancelled || !result.failedKeys.isEmpty else {
-        return TransferResult(
-          message: "Renamed to “\(newName)”", succeeded: true, reveal: nil, failedKeys: [])
-      }
-      return Self.finished(result, "Renamed")
-    }
-    return nil
-  }
-
-  func requestMove(_ ids: Set<BrowserRow.ID>) {
-    let rows = listedRows(for: ids)
-    guard canModify, !rows.isEmpty else { return }
-    moveTarget = MoveTarget(ids: Set(rows.map(\.id)), names: rows.map(\.name))
-  }
-
-  /// Moves the items into `destination` (same bucket) as a transfer, or with `copying` copies them there; nil once
-  /// started, else why not.
-  func move(_ target: MoveTarget, to destination: S3Location, copying: Bool = false) async -> String? {
-    guard canModify, let source = writeSource() else { return modifyUnavailableReason ?? Self.notReady }
-    guard destination.bucket == source.bucket else {
-      return "Items can only be \(copying ? "copied" : "moved") within “\(source.bucket)”."
-    }
-    let rows = listedRows(for: target.ids)
-    guard !rows.isEmpty else { return "These items are no longer here." }
-    let prefix =
-      destination.prefix.isEmpty || ObjectChanges.isMarker(destination.prefix)
-      ? destination.prefix : destination.prefix + "/"
-    if let problem = ObjectChanges.moveProblem(rows, to: prefix) { return problem }
-    moveTarget = nil
-    let changes = changes(source)
-    start(copying ? .copy : .move, name: rows.count == 1 ? rows[0].name : nil, Self.preparing) { transfer in
-      let plan = try await changes.movePlan(rows, to: prefix) {
-        await self.askConflict(for: transfer, key: $0, remaining: $1)
-      }
-      guard let items = plan else { throw CancellationError() }
-      let result = await changes.copy(items, deletingSources: !copying) { transfer.progress = $0 }
-      self.finishWrite()
-      return Self.finished(result, copying ? "Copied" : "Moved")
-    }
-    return nil
-  }
-
-  /// Asks for confirmation through `deleteConfirmation`, worded by the bucket's versioning.
-  func requestDelete(_ ids: Set<BrowserRow.ID>) {
-    let rows = listedRows(for: ids)
-    guard canModify, !rows.isEmpty, let source = writeSource() else { return }
-    let title = rows.count == 1 ? "Delete “\(rows[0].name)”?" : "Delete \(rows.count.formatted()) items?"
-    let context = writeContext
-    Task {
-      let versioning = try? await model.repository.bucketVersioning(
-        profile: source.profile, credentials: source.credentials, bucket: source.bucket)
-      guard canModify, writeContext == context else { return }
-      deleteConfirmation = DeleteConfirmation(ids: Set(rows.map(\.id)), title: title, versioning: versioning)
-    }
-  }
-
-  /// Deletes the confirmed files and everything below the confirmed folders, as a transfer.
-  func confirmDelete(_ confirmation: DeleteConfirmation) {
-    deleteConfirmation = nil
-    let rows = listedRows(for: confirmation.ids)
-    guard canModify, !rows.isEmpty, let source = writeSource() else { return }
-    let changes = changes(source)
-    start(.delete, name: rows.count == 1 ? rows[0].name : nil, Self.preparing) { transfer in
-      var objects: [ObjectSummary] = []
-      for row in rows { objects += try await changes.objects(in: row) }
-      let result = await changes.delete(objects) { transfer.progress = $0 }
-      self.finishWrite()
-      return Self.finished(result, "Deleted")
-    }
-  }
-
-  /// Deleted rows with a version to bring back.
-  private func restorableRows(_ ids: Set<BrowserRow.ID>) -> [BrowserRow] {
-    fileRows(for: ids).filter { $0.isDeleted && $0.versionID != nil }
-  }
-
-  /// Works in history modes, unlike `canModify`.
-  var canRestoreSelection: Bool {
-    model.selectedProfile?.allowsChanges == true && !restorableRows(selection).isEmpty
-  }
-
-  func restore(_ version: ObjectVersion) {
-    guard !version.isDeleteMarker else { return }
-    restoreVersions([
-      CopyItem(
-        sourceKey: version.key, sourceVersionID: version.versionID, size: version.size,
-        destinationKey: version.key)
-    ])
-  }
-
-  /// Deleted rows (Show Deleted Files) come back at their row's version.
-  func restore(_ ids: Set<BrowserRow.ID>) {
-    restoreVersions(
-      restorableRows(ids).compactMap { row in
-        row.object.map {
-          CopyItem(sourceKey: $0.key, sourceVersionID: row.versionID, size: $0.size, destinationKey: $0.key)
-        }
-      })
-  }
-
-  /// Copies versions onto their own keys, making them current; history is kept.
-  private func restoreVersions(_ items: [CopyItem]) {
-    guard !items.isEmpty, let source = writeSource() else { return }
-    let changes = changes(source)
-    let initial = BatchDownloadProgress(
-      completedFiles: 0, totalFiles: items.count, receivedBytes: 0,
-      totalBytes: items.reduce(Int64.zero) { $0 + $1.size })
-    let name = items.count == 1 ? ObjectChanges.name(of: items[0].sourceKey) : nil
-    start(.restore, name: name, initial) { transfer in
-      let result = await changes.copy(items, deletingSources: false) { transfer.progress = $0 }
-      self.finishWrite()
-      return Self.finished(result, "Restored")
-    }
-  }
-
-  /// Loads the object's headers and tags, then opens `metadataTarget`.
-  func requestEditMetadata(_ object: ObjectSummary) {
-    guard canModify, let source = writeSource() else { return }
-    let context = writeContext
-    Task {
-      do {
-        let details = try await model.repository.objectDetails(
-          profile: source.profile, credentials: source.credentials, bucket: source.bucket, key: object.key,
-          versionID: nil)
-        guard writeContext == context else { return }
-        metadataTarget = MetadataTarget(object: object, headers: ObjectHeaders(details), tags: details.tags)
-      } catch {
-        showFailure(
-          .copy,
-          "Couldn’t read the metadata of “\(ObjectChanges.name(of: object.key))”. "
-            + AppModel.failure(for: error).message)
-      }
-    }
-  }
-
-  /// Replaces the headers (copy onto itself) and tags that changed; nil on success, else what went wrong.
-  func saveMetadata(_ target: MetadataTarget, headers: ObjectHeaders, tags: [String: String]?) async
-    -> String?
-  {
-    guard canModify, let source = writeSource() else { return modifyUnavailableReason ?? Self.notReady }
-    let key = target.object.key
-    let headersChanged = headers != target.headers
-    let newTags = target.tags == nil || tags == target.tags ? nil : tags
-    var wrote = false
-    do {
-      if headersChanged {
-        try await model.repository.copyObject(
-          profile: source.profile, credentials: source.credentials, bucket: source.bucket, sourceKey: key,
-          sourceVersionID: nil, destinationKey: key, headers: headers)
-        wrote = true
-      }
-      if let newTags {
-        try await model.repository.putObjectTags(
-          profile: source.profile, credentials: source.credentials, bucket: source.bucket, key: key,
-          tags: newTags)
-        wrote = true
-      }
-    } catch {
-      if wrote { finishWrite() }
-      return AppModel.failure(for: error).message
-    }
-    metadataTarget = nil
-    if wrote { finishWrite() }
-    return nil
-  }
-
   // MARK: Share and favorites
 
   /// Opens the share sheet for the file row `id`, at its version.
@@ -1246,136 +571,5 @@ final class BrowserController {
   func copy(_ lines: [String]) {
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
-  }
-
-  // MARK: Drag and drop
-
-  func dragItem(_ row: BrowserRow) -> S3FileDrag {
-    let source = model.downloadSource()
-    return S3FileDrag(
-      id: row.id, model: model, source: source, object: row.object, versionID: row.versionID,
-      reference: reference(to: row, in: source))
-  }
-
-  /// Every listed item among `ids`: files also drag out to Finder, folders only move inside the app.
-  func dragItems(_ ids: [BrowserRow.ID]) -> [S3FileDrag] {
-    let source = model.downloadSource()
-    return listedRows(for: Set(ids)).map {
-      S3FileDrag(
-        id: $0.id, model: model, source: source, object: $0.object, versionID: $0.versionID,
-        reference: reference(to: $0, in: source))
-    }
-  }
-
-  private func reference(to row: BrowserRow, in source: AppModel.DownloadSource?) -> S3ItemReference? {
-    // Old versions stay where they are; drop targets check that changes are allowed.
-    guard let source, row.versionID == nil else { return nil }
-    return S3ItemReference(
-      profileID: source.profile.id, bucket: source.bucket, isFolder: row.isFolder, key: row.id.key)
-  }
-
-  /// A drop on `folder`: browser items move there (copy with `copying`, ⌥ held by default), Finder files and
-  /// folders upload there. False when ignored.
-  @discardableResult
-  func accept(
-    _ drops: [BrowserDrop], into folder: S3Location, copying: Bool = NSEvent.modifierFlags.contains(.option)
-  ) -> Bool {
-    let items = drops.compactMap { if case .item(let item) = $0 { item } else { nil } }
-    guard items.isEmpty else { return dropItems(items, into: folder, copying: copying) }
-    let urls = drops.compactMap { if case .file(let url) = $0 { url } else { nil } }
-    guard canModify, !urls.isEmpty else { return false }
-    upload(urls, into: folder)
-    return true
-  }
-
-  /// Drop cursor for browser drop targets: Finder files show copy (they upload); the app's own items show move,
-  /// or copy while ⌥ is held.
-  static func dropConfiguration(_ session: DropSession) -> DropConfiguration {
-    DropConfiguration(
-      operation: session.localSession == nil || NSEvent.modifierFlags.contains(.option) ? .copy : .move)
-  }
-
-  private func dropItems(_ items: [S3ItemReference], into destination: S3Location, copying: Bool) -> Bool {
-    guard canModify, let location = model.browser.location, let profileID = model.selectedProfileID else {
-      return false
-    }
-    let ids = Set(
-      items.filter { $0.profileID == profileID && $0.bucket == location.bucket }
-        .map { BrowserRow.ID(isFolder: $0.isFolder, key: $0.key) })
-    // Dropped back into their own folder, or a folder onto itself: nothing to do, like Finder.
-    let destinationFolder = BrowserRow.ID(isFolder: true, key: Array(destination.prefix.utf8))
-    guard destination.prefix != location.prefix, !ids.contains(destinationFolder) else { return false }
-    let rows = listedRows(for: ids)
-    guard !rows.isEmpty else { return false }
-    Task {
-      let target = MoveTarget(ids: Set(rows.map(\.id)), names: rows.map(\.name))
-      if let problem = await move(target, to: destination, copying: copying) {
-        showFailure(copying ? .copy : .move, problem)
-      }
-    }
-    return true
-  }
-}
-
-extension UTType {
-  /// Files and folders dragged inside Bucketdeck; declared in Info.plist.
-  static let bucketdeckItem = UTType(exportedAs: "dev.openbucket.item")
-}
-
-/// A browser item dragged inside the app: enough to move it, none of its data.
-struct S3ItemReference: Codable, Hashable, Sendable, Transferable {
-  let profileID: UUID
-  let bucket: String
-  let isFolder: Bool
-  /// Key bytes, like `BrowserRow.ID`, so keys that differ only in Unicode normalization stay apart.
-  let key: [UInt8]
-
-  static var transferRepresentation: some TransferRepresentation {
-    CodableRepresentation(contentType: .bucketdeckItem)
-  }
-}
-
-/// What browser drop targets accept: the app's own items (moved) or files and folders from Finder (uploaded).
-enum BrowserDrop: Transferable, Sendable {
-  case item(S3ItemReference)
-  case file(URL)
-
-  static var transferRepresentation: some TransferRepresentation {
-    // Own items first, so a drag that also offers a file for Finder is still taken as a move.
-    ProxyRepresentation(importing: { (item: S3ItemReference) in BrowserDrop.item(item) })
-    ProxyRepresentation(importing: { (url: URL) in BrowserDrop.file(url) })
-  }
-}
-
-/// Drag-out to Finder: the object is downloaded when the drop asks for the file. Inside the app the drag also
-/// carries `reference`, which drop targets use to move the item instead.
-struct S3FileDrag: Transferable, Identifiable, Sendable {
-  let id: BrowserRow.ID
-  let model: AppModel
-  let source: AppModel.DownloadSource?
-  /// Nil for folders, which have no file representation.
-  let object: ObjectSummary?
-  let versionID: String?
-  /// Nil when the item can't be moved (old versions, search results, no open bucket).
-  let reference: S3ItemReference?
-
-  static var transferRepresentation: some TransferRepresentation {
-    FileRepresentation(exportedContentType: .data) { item in
-      guard let object = item.object, let source = item.source else {
-        throw S3Failure(category: .unknown, message: "Open a bucket before dragging files.")
-      }
-      // ponytail: the private temp copy is left for the OS to purge because we can't tell when the
-      // receiver has finished copying it; track and sweep on quit if temp usage ever matters.
-      return SentTransferredFile(
-        try await item.model.downloadToPrivateTemp(
-          object, versionID: item.versionID, from: source, maximumBytes: .max))
-    }
-    .exportingCondition { $0.object != nil }
-    .suggestedFileName { item in item.object.map { PreviewFileName.from(objectKey: $0.key) } }
-    ProxyRepresentation(exporting: { (item: S3FileDrag) in
-      guard let reference = item.reference else { throw CancellationError() }
-      return reference
-    })
-    .exportingCondition { $0.reference != nil }
   }
 }

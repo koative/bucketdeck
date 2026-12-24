@@ -11,14 +11,14 @@ settings:
 packages:
   BucketdeckPackage:
     path: Packages/Bucketdeck
-targets:
-  Bucketdeck:
-    type: application
-    platform: macOS
+targetTemplates:
+  # What the Mac app and the iPhone app have in common: everything below the views.
+  SharedCode:
     sources:
-      - App
-      # The sample photos and videos of the built-in demo, copied into the app as the folder "studio".
-      - path: docs/demo-assets/studio
+      - path: Shared
+        excludes: [Demo/studio]
+      # The photos and videos of the samples, copied into the app as the folder "studio".
+      - path: Shared/Demo/studio
         type: folder
         buildPhase: resources
     dependencies:
@@ -26,6 +26,13 @@ targets:
         product: BucketdeckCore
       - package: BucketdeckPackage
         product: BucketdeckS3
+targets:
+  Bucketdeck:
+    type: application
+    platform: macOS
+    templates: [SharedCode]
+    sources: [App]
+    dependencies:
       - package: BucketdeckPackage
         product: BucketdeckUpdates
     info:
@@ -69,39 +76,14 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.openbucket.app-tests
-  # iPhone and iPad. Shares everything below the views with the Mac app; its own views are in Mobile.
+  # iPhone and iPad.
   BucketdeckMobile:
     type: application
     platform: iOS
-    sources:
-      - Mobile
-      - App/AppIcon.icon
-      - App/AppModel.swift
-      - path: App/Design
-        # iPhone cards also keep what a bucket costs; see BucketMeasure.
-        excludes: [BucketFacts.swift]
-      - App/Demo
-      - App/Services
-      - App/Storage/KeychainCredentialStore.swift
-      - App/Storage/ProfileStore.swift
-      - App/Shell/ProviderStyle.swift
-      - App/Browser/BatchDownloader.swift
-      - App/Browser/BrowserRow.swift
-      - App/Browser/PreviewFileName.swift
-      - App/Browser/StorageClassName.swift
-      - App/Insight/CustomPrice.swift
-      - App/Insight/InsightTarget.swift
-      - App/Insight/Treemap.swift
-      - App/Intents/FavoriteEntity.swift
-      - App/Resources/Credits.html
-      - path: docs/demo-assets/studio
-        type: folder
-        buildPhase: resources
-    dependencies:
-      - package: BucketdeckPackage
-        product: BucketdeckCore
-      - package: BucketdeckPackage
-        product: BucketdeckS3
+    templates: [SharedCode]
+    sources: [Mobile]
+    scheme:
+      testTargets: [BucketdeckMobileTests]
     info:
       path: Mobile/Info.plist
       properties:
@@ -138,5 +120,19 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # The Simulator's Keychain needs a signed app; ad-hoc is enough there.
+        CODE_SIGNING_ALLOWED: YES
+        "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
+  BucketdeckMobileTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [MobileTests]
+    dependencies:
+      - target: BucketdeckMobile
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bucketdeck.app-tests
+        GENERATE_INFOPLIST_FILE: YES
+        # The app's product has another name than its target.
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Bucketdeck.app/Bucketdeck
         CODE_SIGNING_ALLOWED: YES
         "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"

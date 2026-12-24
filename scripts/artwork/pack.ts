@@ -1,4 +1,4 @@
-// Turns what stage.py and props.py render into the pictures the website ships: `bun docs/demo-assets/pack.ts <renders>`.
+// Turns what stage.py and props.py render into the pictures the website ships: `bun scripts/artwork/pack.ts <renders>`.
 import { createRequire } from 'node:module';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 

@@ -14,7 +14,7 @@ const billed = Math.round(gigabytes(sum(files)));
 // Amazon's list price for Frankfurt, per GiB and month: what the app shows for the sample.
 const monthly = ((sum([...uploads, ...versions]) / 2 ** 30) * 0.0245).toFixed(2);
 
-// Where each folder's blocks end in the picture, in percent of it: docs/demo-assets/stage.py.
+// Where each folder's blocks end in the picture, in percent of it: scripts/artwork/stage.py.
 const folders = [['masters', 14.4, 0], ['footage', 38.2, 21], ['deliverables', 61.8, 31.6], ['photography', 85.5, 43.7]] as const;
 const size = (name: string) => Math.round(gigabytes(sum(seen.filter(({ key }) => key.startsWith(`${name}/`)))));
 const layer = { alt: '', widths: [440, 880, 1320, 1760], sizes: '(max-width: 900px) 94vw, min(60vw, 860px)' };

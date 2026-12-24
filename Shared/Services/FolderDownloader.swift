@@ -14,7 +14,7 @@ struct FolderDownloader {
     into parent: URL,
     progress: @escaping @MainActor (BatchDownloadProgress) -> Void
   ) async throws -> BatchDownloadResult {
-    // ponytail: whole listing held in memory, stream pages into the plan if folders reach millions of keys.
+    // shortcut: whole listing held in memory, stream pages into the plan if folders reach millions of keys.
     var objects: [ObjectSummary] = []
     try await source.forEachObjectPage(repository, prefix: location.prefix) { page in
       objects += page.objects

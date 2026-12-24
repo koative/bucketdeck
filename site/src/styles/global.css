@@ -22,7 +22,7 @@
   --light: #ffc53d;
   --light-lip: #d98a06;
 
-  /* The hues the app gives its buckets (App/Design/BucketStyle.swift). Jobs.astro puts these names together itself. */
+  /* The hues the app gives its buckets (Shared/Design/BucketStyle.swift). Jobs.astro puts these names together itself. */
   --violet: #7f3fcf;
   --teal: #067a8e;
   --amber: #ffb61f;

@@ -235,20 +235,20 @@ private func localFiles(_ names: [String], in directory: URL) throws -> [URL] {
   let location = try #require(browser.model.browser.location)
 
   browser.upload([local], into: location)
-  try await waitUntil { browser.conflict != nil }
-  #expect(browser.conflict?.name == "first.txt")
-  browser.cancelTransfer(try #require(browser.conflict).transferID)
-  try await waitUntil { browser.transfers.isEmpty }
+  try await waitUntil { browser.transfers.conflict != nil }
+  #expect(browser.transfers.conflict?.name == "first.txt")
+  browser.transfers.cancel(try #require(browser.transfers.conflict).transferID)
+  try await waitUntil { browser.transfers.all.isEmpty }
 
-  #expect(browser.conflict == nil)
+  #expect(browser.transfers.conflict == nil)
   #expect(await repository.uploads.isEmpty)
 
   browser.upload([local], into: location)
-  try await waitUntil { browser.conflict != nil }
-  browser.resolveConflict(.replace, applyToAll: false)
-  try await waitUntil { browser.transfers.allSatisfy { !$0.isRunning } }
+  try await waitUntil { browser.transfers.conflict != nil }
+  browser.transfers.resolveConflict(.replace, applyToAll: false)
+  try await waitUntil { browser.transfers.all.allSatisfy { !$0.isRunning } }
   #expect(await repository.uploads.map(\.key) == ["first.txt"])
-  #expect(browser.transfers.first?.result?.succeeded == true)
+  #expect(browser.transfers.all.first?.result?.succeeded == true)
   #expect(browser.changeGeneration == 1)
 }
 
@@ -263,19 +263,21 @@ private func localFiles(_ names: [String], in directory: URL) throws -> [URL] {
 
   for file in files {
     browser.upload([file], into: location)
-    try await waitUntil { browser.conflicts.last?.name == file.lastPathComponent }
+    try await waitUntil { browser.transfers.conflicts.last?.name == file.lastPathComponent }
   }
-  #expect(browser.conflicts.map(\.name) == ["a.txt", "b.txt", "c.txt"])
-  #expect(browser.transfers.count == 3)
+  #expect(browser.transfers.conflicts.map(\.name) == ["a.txt", "b.txt", "c.txt"])
+  #expect(browser.transfers.all.count == 3)
 
-  browser.cancelTransfer(browser.conflicts[1].transferID)
-  #expect(browser.conflicts.map(\.name) == ["a.txt", "c.txt"])
-  browser.resolveConflict(.replace, applyToAll: false)
-  #expect(browser.conflict?.name == "c.txt")
-  browser.resolveConflict(.skip, applyToAll: false)
+  browser.transfers.cancel(browser.transfers.conflicts[1].transferID)
+  #expect(browser.transfers.conflicts.map(\.name) == ["a.txt", "c.txt"])
+  browser.transfers.resolveConflict(.replace, applyToAll: false)
+  #expect(browser.transfers.conflict?.name == "c.txt")
+  browser.transfers.resolveConflict(.skip, applyToAll: false)
 
-  try await waitUntil { browser.transfers.count == 2 && browser.transfers.allSatisfy { !$0.isRunning } }
-  #expect(browser.conflict == nil)
+  try await waitUntil {
+    browser.transfers.all.count == 2 && browser.transfers.all.allSatisfy { !$0.isRunning }
+  }
+  #expect(browser.transfers.conflict == nil)
   #expect(await repository.uploads.map(\.key) == ["a.txt"])
 }
 
@@ -291,8 +293,8 @@ private func localFiles(_ names: [String], in directory: URL) throws -> [URL] {
   browser.upload([files[0]], into: location)
   browser.upload([files[1]], into: location)
   try await waitUntil { await repository.inFlight == 2 }
-  let (first, second) = (browser.transfers[0], browser.transfers[1])
-  browser.cancelTransfer(first.id)
+  let (first, second) = (browser.transfers.all[0], browser.transfers.all[1])
+  browser.transfers.cancel(first.id)
   try await waitUntil { !first.isRunning && !second.isRunning }
 
   #expect(first.result?.message == "Stopped after 0 files")
@@ -353,8 +355,8 @@ private func localFiles(_ names: [String], in directory: URL) throws -> [URL] {
   #expect(browser.accept([.item(first)], into: folder, copying: true))
   try await waitUntil { browser.changeGeneration == 1 }
 
-  #expect(browser.transfers.first?.kind == .copy)
-  #expect(browser.transfers.first?.result?.message == "Copied 1 file")
+  #expect(browser.transfers.all.first?.kind == .copy)
+  #expect(browser.transfers.all.first?.result?.message == "Copied 1 file")
   #expect(await repository.copies.map(\.destination) == ["archive/first.txt"])
   #expect(await repository.deletes.isEmpty)
   #expect(await repository.keys?.sorted() == ["archive/first.txt", "first.txt"])

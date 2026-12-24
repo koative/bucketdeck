@@ -22,7 +22,7 @@ struct BucketdeckApp: App {
     )
     let attention = Attention()
     let browser = BrowserController(model: model)
-    browser.attention = attention
+    browser.transfers.attention = attention
     _model = State(initialValue: model)
     _browser = State(initialValue: browser)
     let updates = Updates()
@@ -38,7 +38,7 @@ struct BucketdeckApp: App {
       #if PRO
         if pro.isWorking { return true }
       #endif
-      return browser.transfers.contains(where: \.isRunning) || !FolderSync.running.isEmpty
+      return browser.transfers.isWorking || !FolderSync.running.isEmpty
     }
     delegate.onLaunch = {
       // Tests run inside the app; they start what they need themselves.

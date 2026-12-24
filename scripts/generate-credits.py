@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes App/Resources/Credits.html, which macOS shows in the standard About window: every resolved package with
+"""Writes Shared/Resources/Credits.html, which macOS shows in the standard About window: every resolved package with
 its version, NOTICE file and license, each distinct license text once. Apache 2.0 requires shipping these.
 
 Run after `swift package resolve` (it reads Packages/Bucketdeck/.build/checkouts). With --check it only verifies
@@ -14,7 +14,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parent.parent
 package = root / "Packages/Bucketdeck"
 checkouts = package / ".build/checkouts"
-output = root / "App/Resources/Credits.html"
+output = root / "Shared/Resources/Credits.html"
 LICENSE_NAMES = re.compile(r"^(LICEN[CS]E|COPYING)(\.(txt|md))?$", re.I)
 
 
@@ -62,7 +62,7 @@ credits = "\n".join(parts) + "\n"
 
 if "--check" in sys.argv:
     if not output.exists() or output.read_text(encoding="utf-8") != credits:
-        sys.exit("App/Resources/Credits.html is out of date; run scripts/generate-credits.py and commit it.")
+        sys.exit("Shared/Resources/Credits.html is out of date; run scripts/generate-credits.py and commit it.")
 else:
     output.write_text(credits, encoding="utf-8")
     print(f"Wrote {output.relative_to(root)}: {len(components)} components, {len(texts)} distinct license texts.")

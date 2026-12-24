@@ -321,7 +321,7 @@ struct ObjectChanges {
   func copy(
     _ items: [CopyItem], deletingSources: Bool, progress: @escaping @MainActor (BatchDownloadProgress) -> Void
   ) async -> ChangeResult {
-    // ponytail: one delete request per moved object; batch them if moving thousands feels slow.
+    // shortcut: one delete request per moved object; batch them if moving thousands feels slow.
     await Self.run(items.map { (key: $0.sourceKey, size: $0.size) }, progress: progress) {
       [repository, source] index, _ in
       let item = items[index]

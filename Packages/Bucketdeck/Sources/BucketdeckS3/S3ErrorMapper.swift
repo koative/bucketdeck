@@ -46,7 +46,7 @@ enum S3ErrorMapper {
           technicalDetail: "SDK error: HTTPClientError")
         : S3Failure(category: .network, message: unreachable, technicalDetail: "SDK error: HTTPClientError")
     }
-    // ponytail: NIOCore isn't a direct dependency, so ChannelError is matched by name.
+    // shortcut: NIOCore isn't a direct dependency, so ChannelError is matched by name.
     let name = String(describing: type(of: error))
     if name == "ChannelError" {
       return S3Failure(category: .network, message: unreachable, technicalDetail: "SDK error: ChannelError")

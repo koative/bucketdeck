@@ -75,7 +75,7 @@ struct ObjectBrowserView: View {
     }
     .onChange(of: rows.map(\.id)) { _, ids in browser.pruneSelection(to: ids) }
     // A finished transfer's result belongs to the connection it ran in.
-    .onChange(of: model.selectedProfileID) { browser.clearFinishedTransfers() }
+    .onChange(of: model.selectedProfileID) { browser.transfers.clearFinished() }
   }
 
   private var isFiltering: Bool {
@@ -507,7 +507,7 @@ private struct ActionBar: View {
   var body: some View {
     GlassEffectContainer(spacing: 8) {
       VStack(spacing: 8) {
-        if !browser.transfers.isEmpty { TransfersBar(browser: browser) }
+        if !browser.transfers.all.isEmpty { TransfersBar(browser: browser) }
         if !browser.selection.isEmpty { SelectionBar(rows: rows, browser: browser) }
       }
       .padding(.horizontal, 16)
@@ -515,7 +515,7 @@ private struct ActionBar: View {
       .frame(maxWidth: .infinity)
     }
     .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: browser.selection.isEmpty)
-    .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: browser.transfers.isEmpty)
+    .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: browser.transfers.all.isEmpty)
   }
 }
 
@@ -620,7 +620,7 @@ private struct TransfersBar: View {
 
   @ViewBuilder
   private var content: some View {
-    let transfers = browser.transfers
+    let transfers = browser.transfers.all
     if transfers.count == 1 {
       TransferRow(transfer: transfers[0], browser: browser)
     } else {
@@ -676,8 +676,8 @@ private struct TransfersList: View {
     VStack(spacing: 0) {
       ScrollView {
         VStack(spacing: 0) {
-          ForEach(browser.transfers) { transfer in
-            if transfer.id != browser.transfers.first?.id { Divider() }
+          ForEach(browser.transfers.all) { transfer in
+            if transfer.id != browser.transfers.all.first?.id { Divider() }
             HStack(spacing: 12) { TransferRow(transfer: transfer, browser: browser) }
               .padding(.vertical, 8)
           }
@@ -689,8 +689,8 @@ private struct TransfersList: View {
       Divider()
       HStack {
         Spacer()
-        Button("Clear Finished") { browser.clearFinishedTransfers() }
-          .disabled(browser.transfers.allSatisfy(\.isRunning))
+        Button("Clear Finished") { browser.transfers.clearFinished() }
+          .disabled(browser.transfers.all.allSatisfy(\.isRunning))
       }
       .padding(12)
     }
@@ -722,7 +722,7 @@ private struct TransferRow: View {
       if let reveal = result.reveal {
         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([reveal]) }
       }
-      Button("Dismiss") { browser.dismissTransfer(transfer.id) }
+      Button("Dismiss") { browser.transfers.dismiss(transfer.id) }
     } else {
       TransferProgressBar(progress: transfer.progress)
         .accessibilityLabel(Self.verb(transfer.kind))
@@ -732,7 +732,7 @@ private struct TransferRow: View {
         .lineLimit(1)
         .truncationMode(.middle)
       Spacer(minLength: 8)
-      Button("Cancel") { browser.cancelTransfer(transfer.id) }
+      Button("Cancel") { browser.transfers.cancel(transfer.id) }
     }
   }
 
