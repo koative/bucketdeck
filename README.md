@@ -35,7 +35,7 @@ brew install --cask koative/tap/bucketdeck
 
 ## See it in action
 
-The screenshots show the app with the sample files that come with it. The brand in them doesn't exist; its pictures are drawn by [a script in this repository](docs/demo-assets).
+The screenshots show the app with the sample files that come with it. The brand in them doesn't exist; its pictures are drawn by [a script in this repository](scripts/artwork).
 
 ![A campaign folder as a grid of large, colorful product shots. A picture of violet headphones is selected; the Info panel shows its preview, download button and details, and a floating bar offers Share Link, Move, Delete and Download](docs/media/browser-grid.png)
 
@@ -110,13 +110,7 @@ Building from source requires **macOS 26 or later** and **Xcode 27**. Open `Buck
 xcodegen generate --spec project.yml
 ```
 
-```sh
-swift format lint --strict --recursive App AppTests Mobile Packages/Bucketdeck/Sources Packages/Bucketdeck/Tests
-xcodebuild test -project Bucketdeck.xcodeproj -scheme Bucketdeck -destination 'platform=macOS' -derivedDataPath DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO
-swift test --package-path Packages/Bucketdeck
-```
-
-Unit tests need no AWS account. The optional live S3 test uses an isolated bucket and environment variables documented in [compatibility testing](docs/compatibility.md#live-compatibility-test). For every change outside `site/`, GitHub Actions runs the format check, app tests, package tests, and a check that the committed Xcode project matches `project.yml` on an Xcode 27 runner.
+The format check and the tests are in [CONTRIBUTING.md](CONTRIBUTING.md). Unit tests need no AWS account. The optional live S3 test uses an isolated bucket and environment variables documented in [compatibility testing](docs/compatibility.md#live-compatibility-test). For every change outside `site/`, GitHub Actions runs the format check, the package, Mac and iPhone tests, and a check that the committed Xcode project matches `project.yml` on an Xcode 27 runner.
 
 ### Website
 
@@ -141,7 +135,17 @@ flowchart LR
     Soto --> Store[(S3 endpoint)]
 ```
 
-`BucketdeckCore` owns S3 values and browsing state. `BucketdeckS3` adapts Soto and keeps SDK types outside the UI. `App` contains the Mac app and the services both apps use; `Mobile` contains the iPhone and iPad screens. `BucketdeckApp` and `MobileApp` wire them together. The adapter boundary allows the SDK implementation to change without reshaping the browser.
+`BucketdeckCore` owns S3 values and browsing state. `BucketdeckS3` adapts Soto and keeps SDK types outside the UI. `BucketdeckApp` and `MobileApp` wire them together. The adapter boundary allows the SDK implementation to change without reshaping the browser.
+
+| Folder | What is in it |
+| --- | --- |
+| `App` | The Mac app's windows and commands |
+| `Mobile` | The iPhone and iPad app's screens |
+| `Shared` | What both apps need below their screens: connections, transfers, scans, the samples and the app icon |
+| `Packages/Bucketdeck` | S3 itself: `BucketdeckCore`, `BucketdeckS3`, and `BucketdeckUpdates` for the Mac app's updates |
+| `AppTests`, `MobileTests` | Tests that run inside each app; the package has its own |
+| `site` | [bucketdeck.com](https://bucketdeck.com) |
+| `docs`, `brand`, `scripts` | Guides, release notes and screenshots; the icon and banners; release, price and artwork scripts |
 
 Contributions are welcome; read [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 

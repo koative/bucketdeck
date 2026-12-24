@@ -97,7 +97,7 @@ components:
 
 # Design System: Bucketdeck
 
-This is the website's system, in `site/`. The apps have their own, in `App/Design/`. They share the blue, the bucket hues and the kinds' colours, the last on the blocks in the bucket.
+This is the website's system, in `site/`. The apps have their own, in `Shared/Design/`. They share the blue, the bucket hues and the kinds' colours, the last on the blocks in the bucket.
 
 ## Overview
 
@@ -117,7 +117,7 @@ Anti-references: a dark developer-tool page, an imitation of apple.com, flat til
 
 ## Colors
 
-Whole sections are painted, and neighbours differ. The rendered sets stand on exactly these colours: `docs/demo-assets/pack.ts` reads them from the stylesheet and takes the paper there.
+Whole sections are painted, and neighbours differ. The rendered sets stand on exactly these colours: `scripts/artwork/pack.ts` reads them from the stylesheet and takes the paper there.
 
 - **Blue** is the brand, and the light being on. **Deep** is the same paper with the light off, and the footer.
 - **Pro violet** is one room, Pro's, and `pro-off` is that room before its light is on.
@@ -185,7 +185,7 @@ Even corners: 26 px for panels, 14 px for controls. The bucket shape belongs to 
 
 ## Do's and Don'ts
 
-- Do render a new thing in `docs/demo-assets/props.py` when a page needs a picture. Never draw one in another style.
+- Do render a new thing in `scripts/artwork/props.py` when a page needs a picture. Never draw one in another style.
 - Do show the app only in real screenshots.
 - Do say which services were tested and which weren't, next to their name.
 - Do give a new page a share card and a line in `site/src/data/pages.ts`; the build fails without it.

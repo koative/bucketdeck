@@ -6,7 +6,7 @@
 
 web
 
-The designed surface is the project website at https://bucketdeck.com. The product itself is a native macOS app (SwiftUI, macOS 26+).
+The designed surface is the project website at https://bucketdeck.com. The products themselves are native apps: SwiftUI for macOS 26+, and SwiftUI for iPhone and iPad (iOS 26.1+), which isn’t released yet.
 
 ## Stack
 
@@ -14,7 +14,7 @@ Website: Astro built with Bun, in `site/` of this repository, deployed by GitHub
 
 ## Users
 
-Mac users who keep files in Amazon S3 or an S3-compatible object store and want to browse, preview, share and manage them in a desktop app instead of a web console or CLI. [Inferred from the README; no audience research exists.]
+Mac users who keep files in Amazon S3 or an S3-compatible object store and want to browse, preview, share and manage them in a desktop app instead of a web console or CLI.
 
 ## Product Purpose
 
@@ -35,22 +35,22 @@ Download `Bucketdeck-macOS.dmg` from `https://github.com/koative/bucketdeck/rele
 ## Capabilities and Constraints
 
 - Every connection is read-only until **Allow changes** is turned on for it.
-- Shipped in v0.2.0: grid and list browsing, breadcrumbs, Go to Location, favorites and recents, search below a folder, thumbnails and Quick Look, inline video, Info panel (headers, metadata, tags, EXIF), versions and deleted files, Browse As Of, presigned share links (15 min to 7 days, QR code), file/batch/folder downloads and uploads with parallel transfers, Storage Overview treemap, Compare with Local Folder with one-way Update S3 / Update Mac.
-- Out of scope today: continuous or two-way sync, Finder mounting, bucket management, permanent deletion of individual versions, non-S3 protocols.
-- Early preview software (v0.2.x).
+- On the Mac, as of v0.4.3: a card for every bucket, grid and list browsing, ⌘K, Go to Location, favorites and recents, search below a folder, thumbnails and Quick Look, inline video, Info panel (headers, metadata, tags, EXIF), versions and deleted files, Browse As Of, share links (15 min to 7 days, QR code), parallel downloads and uploads, rename, move, copy, delete and restore, new buckets, Storage Overview, Compare with Local Folder with one-way Update S3 / Update Mac, sample files to explore without an account, and updates from inside the app.
+- Bucketdeck Pro, a one-time purchase with a free trial: Cost Insights, Quick Share, Copy Between Providers and Scheduled Backups. Everything that was free stays free.
+- Out of scope today: two-way sync, Finder mounting, permanent deletion of individual versions, non-S3 protocols.
 - Compatibility evidence is narrow and must not be overstated: live-tested with Amazon S3 (eu-central-1, including version history and restore), Cloudflare R2, Garage 2.4.1, MinIO RELEASE.2025-10-15, RustFS 1.0.4, SeaweedFS 4.50 and Adobe S3Mock; Ceph, Backblaze B2, Wasabi and others have no live result. Say "Amazon S3 and S3-compatible stores", never "works with every provider".
 
 ## Brand Commitments
 
-Name: Bucketdeck, published by Koative (github.com/koative). App icon: a blue glass bucket with three cards in it (coral, violet, amber), authored in Icon Composer as `App/AppIcon.icon`; macOS renderings for the web and a flat mark live in `brand/`. Website copy in English, matching the app and README. [Language inferred from the repository.]
+Name: Bucketdeck, published by Koative (github.com/koative). App icon: a blue glass bucket with three cards in it (coral, violet, amber), authored in Icon Composer as `Shared/AppIcon.icon`; macOS renderings for the web and a flat mark live in `brand/`. Website copy in English, matching the app and README.
 
 Website direction (2026-12-24, after the owner asked for a full UI redesign): "The light is the app". One rendered set: a glass bucket with the sample bucket's real files in it. Scrolling turns the light off, then on, and the things land in a real app window. It replaces the tile story of 2026-12-23. The system is in `DESIGN.md`. The site also carries free S3 tools and a page for each provider, which bring in search traffic and must be useful without the app.
 
 ## Evidence on Hand
 
-- Real app screenshots: `docs/media/*.png` for the Mac app, `docs/media/ios/*.png` for iPhone. They show the app with its built-in sample files: product shots and two short films of Kestrel, a design brand that does not exist, rendered by `docs/demo-assets/studio.py`.
+- Real app screenshots: `docs/media/*.png` for the Mac app, `docs/media/ios/*.png` for iPhone. They show the app with its built-in sample files: product shots and two short films of Kestrel, a design brand that does not exist, rendered by `scripts/artwork/studio.py`.
 - Release notes in `docs/releases/`, compatibility in `docs/compatibility.md`, local data and credential handling in `docs/security.md`.
-- No testimonials, user counts, press, ratings or benchmarks exist. The repository has very few stars and downloads; never display or invent adoption numbers.
+- There are no testimonials, user counts, press quotes, ratings or benchmarks. Never invent or imply any.
 
 ## Product Principles
 

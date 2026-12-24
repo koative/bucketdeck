@@ -13,11 +13,8 @@ credentials.env
 node_modules/
 .astro/
 
-# Local design exploration and review captures
-.impeccable/questions/
-.impeccable/mocks/
-.impeccable/review/
-.impeccable/direction-options.json
+# Local design tool
+.impeccable/
 
 # Private product and pricing notes
 notes/

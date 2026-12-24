@@ -3,19 +3,19 @@
 Bucketdeck targets macOS 26+, iOS 26.1+ and Swift 6. Use the installed Xcode toolchain and format changed Swift files with `swift format`. Before opening a pull request, run the same checks as CI:
 
 ```sh
-swift format lint --strict --recursive App AppTests Mobile Packages/Bucketdeck/Sources Packages/Bucketdeck/Tests
+swift format lint --strict --recursive App Shared Mobile AppTests MobileTests Packages/Bucketdeck/Sources Packages/Bucketdeck/Tests
 xcodebuild test -project Bucketdeck.xcodeproj -scheme Bucketdeck -destination 'platform=macOS' -derivedDataPath DerivedData -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO
 swift test --package-path Packages/Bucketdeck
-xcodebuild build -project Bucketdeck.xcodeproj -scheme BucketdeckMobile -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData
+xcodebuild test -project Bucketdeck.xcodeproj -scheme BucketdeckMobile -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath DerivedData -disableAutomaticPackageResolution
 ```
 
-The last one matters even when you only touch the Mac app: `project.yml` lists the files in `App` that the iPhone app compiles too.
+Any iPhone simulator will do for the last one. It matters even when you only touch the Mac app, because both apps compile `Shared`.
 
 `Bucketdeck.xcodeproj` is generated from `project.yml`. After changing `project.yml`, run `xcodegen generate --spec project.yml` and commit the result; CI fails if the committed project differs from a fresh generation. `Packages/Bucketdeck/Package.resolved` is the app's only lockfile: Xcode follows it, and CI and release builds refuse to re-resolve packages. After a dependency change, run `swift package resolve --package-path Packages/Bucketdeck` and commit the updated `Package.resolved`.
 
 The website at [bucketdeck.com](https://bucketdeck.com) lives in `site/` (Astro, Bun 1.4.3 or later, locked by `site/bun.lock`). The Swift checks above don't cover it, and CI skips pushes and pull requests that change only `site/`. For website changes, run `bun install`, `bun run test`, `bun run check` and `bun run build` in `site/`; `bun run dev` serves it locally.
 
-Keep S3 concepts in `BucketdeckCore`, SDK calls in `BucketdeckS3`, macOS views and shared services in `App`, and iPhone and iPad views in `Mobile`; only `App/BucketdeckApp.swift` and `Mobile/MobileApp.swift` import the adapter. Add protocols at external boundaries when substitution is useful. Preserve object keys exactly and treat prefixes as listing filters. Keep implementation comments rare; document public contracts and compatibility rules that are not obvious from code.
+Keep S3 concepts in `BucketdeckCore`, SDK calls in `BucketdeckS3`, what both apps need below their views in `Shared`, macOS views in `App`, and iPhone and iPad views in `Mobile`; only `App/BucketdeckApp.swift` and `Mobile/MobileApp.swift` import the adapter. Add protocols at external boundaries when substitution is useful. Preserve object keys exactly and treat prefixes as listing filters. Keep implementation comments rare; document public contracts and compatibility rules that are not obvious from code.
 
 Code inside `#if PRO` connects [Bucketdeck Pro](README.md#bucketdeck-pro), whose own code is in a private repository that the maintainers check out as `Pro/`. A build from source leaves it out. You can't compile those lines, so please leave them as they are and mention it in the pull request when a change affects one.
 

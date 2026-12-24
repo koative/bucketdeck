@@ -3,17 +3,20 @@ name: Website
 on:
   push:
     branches: [main]
-    paths:
+    paths: &paths
       - site/**
       # What the pages are built from outside site/: pictures, the sample bucket, icons, release notes and prices.
       - docs/media/**
-      - docs/demo-assets/**
+      - Shared/Demo/studio/**
       - docs/releases/**
       - brand/app-icon/**
       - brand/mark/**
       - Packages/Bucketdeck/Sources/BucketdeckCore/AmazonPrices.swift
       - Packages/Bucketdeck/Sources/BucketdeckCore/StoragePricing.swift
       - .github/workflows/site.yml
+  # Builds and checks the pages without publishing them.
+  pull_request:
+    paths: *paths
   # The page shows the newest release's version, so rebuild when one is published.
   release:
     types: [published]
@@ -23,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages
+  group: ${{ github.event_name == 'pull_request' && github.ref || 'pages' }}
   cancel-in-progress: false
 
 jobs:
@@ -46,11 +49,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
         with:
           path: site/dist
 
   deploy:
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       pages: write
