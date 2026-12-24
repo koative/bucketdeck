@@ -3,7 +3,7 @@ import { pages } from '../data/pages';
 
 const written = Object.keys(import.meta.glob('./*.astro'))
   .map((file) => file.slice(2, -6))
-  .filter((name) => !['404', 'thanks', '[provider]'].includes(name))
+  .filter((name) => !['404', 'sample-link', 'thanks', '[provider]'].includes(name))
   .map((name) => (name === 'index' ? '/' : `/${name}/`));
 
 export function GET() {
