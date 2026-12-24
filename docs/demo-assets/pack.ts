@@ -1,0 +1,106 @@
+// Turns what stage.py and studio.py render into the pictures the website ships: `bun docs/demo-assets/pack.ts <renders>`.
+import { createRequire } from 'node:module';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+
+const site = `${import.meta.dir}/../../site`;
+const sharp = createRequire(`${site}/package.json`)('sharp') as typeof import('sharp');
+const [renders] = process.argv.slice(2);
+const out = `${site}/src/assets/set`;
+mkdirSync(`${out}/keys`, { recursive: true });
+
+const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+
+/** The page's grounds, from its stylesheet. */
+const grounds = Object.fromEntries(
+  [...readFileSync(`${site}/src/styles/global.css`, 'utf8').matchAll(/--([\w-]+): #(\w{6});/g)].map(([, name, hex]) => [name, [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16))]),
+);
+
+/**
+ * A set that can stand anywhere on its ground: its paper never comes out in quite one colour, so what the edges are off by
+ * is taken away, all of it at the edge and nothing in the middle. The last bit fades.
+ */
+async function set(name: string, as: string, width: number, ground: string) {
+  const { data, info } = await sharp(`${renders}/${name}.png`).resize(width).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { width: w, height: h } = info;
+  const rim = Math.round(h * 0.02);
+  const wide = Math.round(h * 0.06);
+  const goal = grounds[ground];
+  /** What to add along one edge, softened over its length. */
+  const along = (length: number, pixel: (at: number, deep: number) => number) => {
+    const raw = Array.from({ length }, (_, at) => goal.map((value, c) => {
+      let sum = 0;
+      for (let deep = 0; deep < rim; deep++) sum += data[pixel(at, deep) * 4 + c];
+      return value - sum / rim;
+    }));
+    return raw.map((_, at) => goal.map((_, c) => {
+      const near = raw.slice(Math.max(0, at - wide), at + wide);
+      return near.reduce((sum, value) => sum + value[c], 0) / near.length;
+    }));
+  };
+  const left = along(h, (y, d) => y * w + d);
+  const right = along(h, (y, d) => y * w + w - 1 - d);
+  const top = along(w, (x, d) => d * w + x);
+  const bottom = along(w, (x, d) => (h - 1 - d) * w + x);
+  const reach = h * 0.46;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const at = (y * w + x) * 4;
+      const [l, r, t, b] = [x, w - 1 - x, y, h - 1 - y].map((far) => 1 - smooth(far / reach));
+      for (let c = 0; c < 3; c++) {
+        const sides = l * left[y][c] + r * right[y][c];
+        const ends = t * top[x][c] + b * bottom[x][c];
+        // The corners belong to two edges and would count twice.
+        const corners = t * (l * left[0][c] + r * right[0][c]) + b * (l * left[h - 1][c] + r * right[h - 1][c]);
+        data[at + c] = Math.min(255, Math.max(0, Math.round(data[at + c] + sides + ends - corners)));
+      }
+      data[at + 3] = Math.round(255 * smooth(Math.min(x, w - 1 - x) / (h * 0.05)) * smooth(Math.min(y, h - 1 - y) / (h * 0.05)));
+    }
+  await sharp(data, { raw: info }).webp({ quality: 93, alphaQuality: 90, effort: 6 }).toFile(`${out}/${as}.webp`);
+}
+
+const wanted = process.argv.slice(3);
+const on = (part: string) => !wanted.length || wanted.includes(part);
+
+if (on('bucket')) for (const [name, ground] of [['lit', 'blue'], ['dark', 'deep'], ['empty', 'blue']]) await set(name, `bucket-${name}`, 2000, ground);
+if (on('bucket')) await sharp(`${renders}/alone.png`).webp({ quality: 90, alphaQuality: 92, effort: 6 }).toFile(`${out}/bucket-alone.webp`);
+if (on('pro')) {
+  const price = readFileSync(`${site}/src/data/pro.ts`, 'utf8').match(/price = (\d+)/)![1];
+  for (const light of ['on', 'off']) await set(`pro-${light}`, `price-${price}-${light}`, 2400, light === 'on' ? 'pro' : 'pro-off');
+}
+
+if (on('objects'))
+  for (const name of ['coins', 'chain', 'van', 'clock'])
+    await sharp(`${renders}/objects/${name}.png`).trim({ threshold: 2 }).webp({ quality: 90, alphaQuality: 92 }).toFile(`${out}/${name}.webp`);
+
+if (on('keys'))
+  for (const file of readdirSync(`${renders}/keys`)) {
+    // Cut at the sides only: every key keeps the height of the picture, and with it the common scale.
+    const { info } = await sharp(`${renders}/keys/${file}`).trim({ threshold: 2 }).toBuffer({ resolveWithObject: true });
+    const { width, height } = await sharp(`${renders}/keys/${file}`).metadata();
+    const top = Math.round(height! * 0.14);
+    await sharp(`${renders}/keys/${file}`)
+      .extract({ left: Math.max(0, -info.trimOffsetLeft! - 6), width: Math.min(width!, info.width + 12), top, height: height! - top * 2 })
+      .webp({ quality: 90, alphaQuality: 92 })
+      .toFile(`${out}/keys/${file.replace('.png', '.webp')}`);
+  }
+
+if (on('things')) {
+  // Where stage.py says each thing stands in the picture, back to front.
+  const places = readFileSync(`${renders}/places.txt`, 'utf8').trim().split('\n').filter((line) => line.startsWith('PLACE')).map((line) => line.split(' ').slice(1));
+  const files = readdirSync(`${renders}/things`).sort();
+  const atlas = async (cells: string[], side: number, columns: number, as: string, quality: number) => {
+    const input = await Promise.all(cells.map((file) => sharp(`${renders}/things/${file}`).resize(side, side).toBuffer()));
+    await sharp({ create: { width: side * columns, height: side * Math.ceil(cells.length / columns), channels: 4, background: '#0000' } })
+      .composite(input.map((input, i) => ({ input, left: (i % columns) * side, top: Math.floor(i / columns) * side })))
+      .webp({ quality, alphaQuality: 85, effort: 6 })
+      .toFile(`${out}/${as}.webp`);
+  };
+  const things = places.map(([name, x, y, side], rest) => {
+    const frames = files.filter((file) => file.startsWith(`${name}-`) && /-\d\d\.png$/.test(file) && file.length === name.length + 7);
+    return { name, x: +x, y: +y, side: +side, rest, frames };
+  });
+  await atlas(things.map(({ frames }) => frames[0]), 360, 7, 'things', 84);
+  const turning = things.filter(({ frames }) => frames.length > 1);
+  await atlas(turning.flatMap(({ frames }) => frames), 240, 16, 'things-turning', 74);
+  writeFileSync(`${out}/things.json`, JSON.stringify(things.map(({ frames, ...thing }) => ({ ...thing, row: turning.findIndex(({ name }) => name === thing.name) }))) + '\n');
+}

@@ -794,16 +794,23 @@ def key(wide, at, color, legend, ink, turn=0):
     bpy.context.collection.objects.link(hub)
     parts = [o]
     if legend == "command":
-        line, half, r = paint(ink, 0.5), 0.1, 0.085
+        line, half, r, low = paint(ink, 0.5), 0.074, 0.06, -0.045
         for x in (-half, half):
             for y in (-half, half):
-                parts.append(ring(r, 0.026, (x + math.copysign(r, x), y + math.copysign(r, y), 0.63), line))
-            parts.append(tube([(x, -half - r, 0.63), (x, half + r, 0.63)], 0.026, line))
+                parts.append(ring(r, 0.021, (x + math.copysign(r, x), low + y + math.copysign(r, y), 0.63), line))
+            parts.append(tube([(x, low - half - r, 0.63), (x, low + half + r, 0.63)], 0.021, line))
         for y in (-half, half):
-            parts.append(tube([(-half - r, y, 0.63), (half + r, y, 0.63)], 0.026, line))
+            parts.append(tube([(-half - r, low + y, 0.63), (half + r, low + y, 0.63)], 0.021, line))
+    elif legend == "option":
+        for stroke in ([(-0.24, 0.13, 0.63), (-0.1, 0.13, 0.63), (0.09, -0.14, 0.63), (0.24, -0.14, 0.63)], [(0.06, 0.13, 0.63), (0.24, 0.13, 0.63)]):
+            for a, b in zip(stroke, stroke[1:]):
+                parts.append(tube([a, b], 0.03, paint(ink, 0.5)))
+    elif legend == "up":
+        for a, b in (((0, -0.21), (0, 0.11)), ((0, 0.11), (-0.13, -0.02)), ((0, 0.11), (0.13, -0.02))):
+            parts.append(tube([(*a, 0.63), (*b, 0.63)], 0.032, paint(ink, 0.5)))
     elif legend:
         words = bpy.data.curves.new("legend", "FONT")
-        words.body, words.size, words.extrude, words.align_x, words.align_y = legend, 0.56 if len(legend) == 1 else 0.3, 0.02, "CENTER", "CENTER"
+        words.body, words.size, words.extrude, words.align_x, words.align_y = legend, 0.56 if len(legend) == 1 else 0.38, 0.006, "CENTER", "CENTER"
         words.font = bpy.data.fonts.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../site/src/assets/fonts/funnel-display-800.ttf"))
         parts.append(add(words, paint(ink, 0.5), (0, 0, 0.625)))
     for part in parts:
@@ -811,11 +818,61 @@ def key(wide, at, color, legend, ink, turn=0):
     hub.location, hub.rotation_euler = at, (0, 0, math.radians(turn))
 
 
-def keyboard():
-    key(1.32, (-0.62, 0.56, 0), VIOLET, "command", WHITE)
-    key(1, (0.62, 0.56, 0), WHITE, "K", INK)
-    key(1, (1.7, 0.56, 0), CORAL, "F", WHITE)
-    key(3.48, (0.46, -0.56, 0), SUN, "space", INK)
+def coins():
+    """Three piles, each higher than the last."""
+    for x, y, count, color in ((-0.95, 0.1, 3, SUN), (0.05, -0.25, 6, AMBER), (1.05, 0.1, 10, SUN)):
+        for k in range(count):
+            slip = 0.035 * math.sin(k * 2.4 + x)
+            drum(0.5, 0.17, (x + slip, y - slip, k * 0.18), gloss(color), 0.035)
+        drum(0.34, 0.03, (x + slip, y - slip, count * 0.18 - 0.02), paint(CORAL if count == 10 else color, 0.35), 0.012)
+
+
+def chain():
+    """Two links through each other."""
+    for color, at, turn in ((CORAL, (-0.62, 0, 0.98), (90, 24, 0)), (PINK, (0.66, 0, 0.9), (62, -20, 0))):
+        long, r = 0.42, 0.58
+        loop = [(long * s + r * math.cos(a), r * math.sin(a), 0) for s, first in ((1, -90), (-1, 90)) for a in (math.radians(first + 15 * k) for k in range(13))]
+        o = tube(loop, 0.24, gloss(color), at, turn)
+        o.data.splines[0].use_cyclic_u = True
+
+
+def van():
+    """A small removal van, on its way to the right."""
+    box((2.35, 1.35, 1.5), (-0.5, 0, 0.34), gloss(WHITE), 0.16)
+    box((1.05, 1.3, 1.02), (1.14, 0, 0.34), gloss(CORAL), 0.2)
+    box((0.62, 1.12, 0.46), (1.4, 0, 0.8), paint("#1b2350", 0.08), 0.1)
+    box((2.36, 1.37, 0.26), (-0.5, 0, 0.62), gloss(CORAL), 0.02)
+    for x in (-1.05, 1.02):
+        for y in (-0.6, 0.6):
+            for r, w, m in ((0.38, 0.26, paint(INK, 0.6)), (0.2, 0.3, gloss(SUN))):
+                o = drum(r, w, (0, 0, 0), m, 0.05, (90, 0, 0))
+                o.location = (x, y, 0.38)
+    for y in (-0.42, 0.42):
+        o = drum(0.11, 0.06, (0, 0, 0), glow(SUN, 1.5), 0.02, (0, 90, 0))
+        o.location = (1.67, y, 0.62)
+
+
+def clock():
+    """An alarm clock with two bells."""
+    face = (90, 0, 0)
+
+    def disc(r, w, x, y, z, m, bevel=0.03):
+        o = drum(r, w, (0, 0, 0), m, bevel, face)
+        o.location = (x, y, z)
+
+    disc(1.0, 0.62, 0, 0, 1.22, gloss(MINT), 0.14)
+    disc(0.82, 0.05, 0, -0.32, 1.22, paint(WHITE, 0.4))
+    for k in range(12):
+        a = math.radians(30 * k)
+        disc(0.05 if k % 3 else 0.075, 0.03, 0.66 * math.sin(a), -0.35, 1.22 + 0.66 * math.cos(a), paint(VIOLET, 0.4), 0.005)
+    for long, a, thick in ((0.36, -58, 0.055), (0.54, 34, 0.042)):
+        a = math.radians(a)
+        tube([(0, -0.38, 1.22), (long * math.sin(a), -0.38, 1.22 + long * math.cos(a))], thick, paint(INK, 0.4))
+    disc(0.09, 0.08, 0, -0.38, 1.22, gloss(CORAL), 0.02)
+    for side in (-1, 1):
+        turned([(0.44, 0), (0.42, 0.14), (0.28, 0.33), (0, 0.4)], (side * 0.56, 0, 2.14), gloss(SUN), 0.04, (0, side * 32, 0))
+        tube([(side * 0.5, 0, 0.4), (side * 0.78, 0, 0)], 0.11, gloss(SUN))
+    tube([(-0.3, 0, 2.5), (-0.24, 0, 2.86), (0.24, 0, 2.86), (0.3, 0, 2.5)], 0.06, metal())
 
 
 # What each picture is about, and from which side it is seen.
@@ -826,7 +883,9 @@ objects = {
     "aw26-lamp": (lambda: lamp((0, 0, 0), RED, 1, 60), 0), "aw26-radio": (lambda: radio((0, 0, 0), GREEN, 1, 14), 0), "aw26-set-walk": (cine_camera, -20),
     "aw26-speaker": (lambda: speaker((0, 0, 0), MINT, 1, 14, strap=CORAL), 0), "aw26-swatches": (swatch_blocks, 32), "aw26-vases": (two_vases, 0),
     # And two that are in no picture.
-    "keys": (keyboard, 24, 1500, 0.95), "lock": (padlock, 26, 1100, 0.14),
+    "lock": (padlock, 26, 1100, 0.14),
+    # What Pro does.
+    "coins": (coins, 14), "chain": (chain, 0), "van": (van, 24), "clock": (clock, 20),
 }
 
 
@@ -863,15 +922,16 @@ stills = {
 }
 films = {"aw26-glass-turn": (glass_turn, 4), "aw26-set-walk": (set_walk, 5)}
 
-out = os.path.abspath(out)
-if cut_out:
-    for name in wanted or objects:
-        cut(name, *objects[name])
-    sys.exit()
-for name in wanted or [*stills, *films]:
-    if name in films:
-        film(name, *films[name])
-        continue
-    stills[name]()
-    bpy.context.scene.render.filepath = os.path.join(out, name + ".jpg")
-    bpy.ops.render.render(write_still=True)
+if __name__ == "__main__":
+    out = os.path.abspath(out)
+    if cut_out:
+        for name in wanted or objects:
+            cut(name, *objects[name])
+        sys.exit()
+    for name in wanted or [*stills, *films]:
+        if name in films:
+            film(name, *films[name])
+            continue
+        stills[name]()
+        bpy.context.scene.render.filepath = os.path.join(out, name + ".jpg")
+        bpy.ops.render.render(write_still=True)

@@ -14,7 +14,23 @@ The website shows the same things without their sets, standing in the bucket. `-
 blender -b -P docs/demo-assets/studio.py -- <folder> aw26-radio --objects
 ```
 
-Each picture needs one, trimmed and set on the bottom edge of a 480-pixel square WebP in `site/src/assets/story/things/` under the picture’s name, and a place in both stands in `site/src/story/layouts.ts`.
+## The website's sets
+
+[`stage.py`](stage.py) builds what the home page stands on from the same things: the glass bucket with every file of the sample in it (`lit`, `dark`, `empty`, and `alone` without its paper), the price of Pro as a lamp (`pro-on`, `pro-off`; the number comes from `site/src/data/pro.ts`), the things turning (`things`) and the keycaps (`keys`). [`pack.ts`](pack.ts) fits them to the page's colors and writes them to `site/src/assets/set/`:
+
+```sh
+blender -b -P docs/demo-assets/stage.py -- <folder> lit dark empty alone pro-on pro-off
+blender -b -P docs/demo-assets/stage.py -- <folder> things > <folder>/places.txt
+blender -b -P docs/demo-assets/stage.py -- <folder> keys
+blender -b -P docs/demo-assets/studio.py -- <folder>/objects coins chain van clock --objects
+bun docs/demo-assets/pack.ts <folder>
+```
+
+It takes about four minutes. Name a set or a key to do only that one.
+
+## Smaller things
+
+Each picture needs one more cut-out, trimmed and set on the bottom edge of a 480-pixel square WebP in `site/src/assets/story/things/` under the picture’s name, and a place in both stands in `site/src/story/layouts.ts`.
 
 Add `--draft` for a small, fast version while you work on a scene. The films need `ffmpeg`. The colors are the app's own: cobalt, coral, amber, violet and mint.
 
