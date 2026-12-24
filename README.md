@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="brand/app-icon/bucketdeck-256.png" width="104" alt="Bucketdeck app icon">
+<img src="brand/banner/bucketdeck-banner.jpg" alt="Bucketdeck, the S3 browser for people who live in buckets: a glass bucket full of colorful things">
 
 # Bucketdeck
 
-**The S3 browser for people who live in buckets. Browse, preview, share and manage your files, natively on macOS.**
+**Browse, preview, share and manage the files in your buckets, natively on macOS.**
 
 <a href="https://github.com/koative/bucketdeck/releases/latest/download/Bucketdeck-macOS.dmg"><img src="https://img.shields.io/badge/Download_for_macOS-0A84FF?style=for-the-badge&logo=apple&logoColor=white" height="40" alt="Download Bucketdeck for macOS"></a>
 
