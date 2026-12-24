@@ -16,22 +16,7 @@ colors:
   light: "#ffc53d"
   light-lip: "#d98a06"
   hidden: "#d8420f"
-  violet: "#7f3fcf"
-  teal: "#067a8e"
-  amber: "#ffb61f"
-  indigo: "#4f4ad6"
-  tile-video: "#f4544d"
-  tile-image: "#7d45f5"
-  tile-audio: "#f79d00"
-  tile-archive: "#00827b"
-  tile-document: "#1160ea"
-  tile-other: "#7088b4"
-  tile-video-on-blue: "#ff766e"
-  tile-image-on-blue: "#d0bcff"
-  tile-audio-on-blue: "#ffb61f"
-  tile-archive-on-blue: "#6fe3cf"
-  tile-document-on-blue: "#ffffff"
-  tile-other-on-blue: "#c3d5f8"
+  hidden-on-deep: "#ff9466"
   notice: "#fff1d6"
   good: "#dcf5e6"
 typography:
@@ -40,19 +25,19 @@ typography:
     fontSize: "clamp(44px, min(6.1vw, 10.6svh), 100px)"
     fontWeight: 800
     lineHeight: 0.95
-    letterSpacing: "-0.035em"
+    letterSpacing: "-0.01em"
   headline:
     fontFamily: "'Funnel Display', ui-rounded, system-ui, sans-serif"
-    fontSize: "clamp(42px, 6.6vw, 104px)"
+    fontSize: "clamp(36px, 5vw, 72px)"
     fontWeight: 800
-    lineHeight: 0.96
-    letterSpacing: "-0.03em"
+    lineHeight: 0.98
+    letterSpacing: "-0.01em"
   title:
     fontFamily: "'Funnel Display', ui-rounded, system-ui, sans-serif"
     fontSize: "clamp(25px, 2.4vw, 34px)"
     fontWeight: 700
     lineHeight: 1.08
-    letterSpacing: "-0.025em"
+    letterSpacing: "-0.01em"
   button:
     fontFamily: "'Funnel Display', ui-rounded, system-ui, sans-serif"
     fontSize: "19px"
@@ -85,7 +70,7 @@ rounded:
 spacing:
   gutter: "clamp(18px, 4vw, 32px)"
   measure: "1360px"
-  section: "clamp(80px, 11vw, 150px)"
+  section: "clamp(84px, 6.6vw, 98px)"
 components:
   button:
     backgroundColor: "{colors.blue}"
@@ -108,9 +93,7 @@ components:
 
 # Design System: Bucketdeck
 
-This is the website's system, in `site/`. The apps have their own, in `App/Design/`. They share the blue, the bucket hues and the kinds' colours.
-
-**Where it stands:** the opening, Pro, the keys, the header and the buttons follow this document. The other home sections, the inner pages and the share cards still have the layout of the design before it ("The bucket you can see into") and are next.
+This is the website's system, in `site/`. The apps have their own, in `App/Design/`. They share the blue and the kinds' colours, which here are on the blocks in the bucket.
 
 ## Overview
 
@@ -136,27 +119,38 @@ Whole sections are painted, and neighbours differ. The rendered sets stand on ex
 - **Pro violet** is one room, Pro's, and `pro-off` is that room before its light is on.
 - **Light** (amber) is Pro's button, its price and nothing else on the page. That's why Pro is found at once without shouting.
 - **Pale and paper** are for reading.
-- **Violet, teal, amber and indigo** are the app's bucket hues, one job panel each.
 - Coral, mint, pink and the rest belong to things, not to the page.
-- **Hidden orange** means stored and billed but in no folder. It is used for nothing else.
+- **Hidden orange** means stored and billed but in no folder. It is used for nothing else. On deep it is lighter, so that it can be read.
 
 Text on a coloured ground is white or a named tint, never a translucent white: contrast stays at 4.5:1 or more.
 
 ## Typography
 
-**Funnel Display**, self-hosted, at 800 for headings, 700 for buttons and 600 for labels. It is set big and tight: up to 104 px, line height 0.96, tracking never below -0.04em. Body text is the system face, so the site's paragraphs look like the app's. Monospace is for keys, addresses and code.
+**Funnel Display**, self-hosted, at 800 for headings, 700 for buttons and 600 for labels. It is set big, up to 100 px, with a line height just under 1. Tracking is one token, `--track`, at -0.01em: any tighter and its letters touch. Body text is the system face, so the site's paragraphs look like the app's. Monospace is for keys, addresses and code.
 
 Headings are sentences with a full stop. Nothing sits above a heading: no kicker, no number.
 
 ## Layout
 
-One measure of 1360 px, gutters of 18 to 32 px, sections 80 to 160 px apart. Text starts at the left edge; only Pro's price and the close are centred.
+One measure of 1360 px, gutters of 18 to 32 px, sections 56 to 98 px of padding. Text starts at the left edge. No two neighbouring sections have the same skeleton, and a calm one follows a loud one.
 
-- **Take** (`Take.astro`, `story/take.ts`): a sticky stage, 680svh long. On a wide screen words are left and the bucket right; upright, words are on top. Text never stands on a thing: words leave before things arrive, and nothing flies higher than the last heading.
-- **Pro** (`Pro.astro`): the price is the lamp. Under it four real windows in two uneven columns, each a shelf with one thing standing on its top edge.
+A flat edge is a shelf: things stand on windows, on boards and on the bottom edge of a page's head, never in the air.
+
+The home page, in order:
+
+- **Take** (`Take.astro`, `story/take.ts`): a sticky stage, 412svh long. On a wide screen words are left and the bucket right; upright, words are on top. One line hands over to the next inside the edge of the moving light, so the words' half is never bare. Text never stands on a thing.
+- **Jobs** (`Jobs.astro`): what the free app does, with real windows and a thing on each.
+- **Cost** (`Cost.astro`): the size map as a lid of blocks, 4 GB each. It lifts as you scroll, and the box under it holds what no folder shows. The numbers are added up from the sample bucket while building.
+- **Pro** (`Offer.astro`, `Pro.astro`): the price is the lamp. Heading, price, sentence and Buy fit one screen at every size; two columns from 900 px, one below. Under it four real windows, each a shelf with one thing on it, and three stairs: try, pay, open.
 - **Keys** (`Keys.astro`): keycaps in rows as wide as real ones.
+- **Phones** (`Phones.astro`): a barrier in front of an app that isn't out yet.
+- **Evidence** (`Evidence.astro`): stamps for what was tested, and by name what wasn't.
+- **Safety** (`Safety.astro`): a padlock that opens when changes are allowed.
+- **Tools** (`ToolShelf.astro`), questions, and the close with the bucket alone.
 
-Breakpoints: 900 px puts Pro in one column, 734 px is the phone layout. The take goes by orientation, not by width.
+Inner pages open with `PageHead.astro`: a coloured head with the title and one thing on its bottom edge in a pool of light, then calm reading below. /pro/ opens with the lamp room itself. /thanks/ stays dark until the license is there.
+
+734 px and below is the phone layout. The take goes by orientation, not by width.
 
 ## Elevation & Depth
 
@@ -173,7 +167,8 @@ Even corners: 26 px for panels, 14 px for controls. The bucket shape belongs to 
 - **Shot:** a real window, never redrawn.
 - **Tool:** labelled inputs on white, a result that updates as you type, code blocks with Copy. Problems are written under the field they belong to.
 - **FAQ:** native `details`.
-- **Share cards:** drawn at build time (`site/src/story/card.ts`).
+- **Prop:** a thing with its shadow (`Prop.astro`), by name from `site/src/assets/set/`.
+- **Share cards:** drawn at build time (`site/src/story/card.ts`): the bucket for home, the price for Pro, a thing on a shelf for the rest. The project's banners come from the same parts (`brand/README.md`).
 
 ## Motion
 
@@ -181,11 +176,11 @@ Even corners: 26 px for panels, 14 px for controls. The bucket shape belongs to 
 - Gravity: down with acceleration, one small bounce, still. Nothing floats in, and sections don't fade in.
 - A thing moves the way it would: coins drop, the van brakes, the clock rings, a lamp catches on the second try. Once, and again when it is pointed at.
 - Transform and opacity only, and one canvas for what flies. It sleeps when nothing changes.
-- With reduced motion, or without scripts, the take is three still shots and Pro's light is on. Nothing is missing.
+- With reduced motion, or without scripts, the take is three still shots, the map's lid is up and Pro's light is on. Nothing is missing.
 
 ## Do's and Don'ts
 
-- Do render a new thing in `docs/demo-assets/studio.py` when a page needs a picture. Never draw one in another style.
+- Do render a new thing in `docs/demo-assets/props.py` when a page needs a picture. Never draw one in another style.
 - Do show the app only in real screenshots.
 - Do say which services were tested and which weren't, next to their name.
 - Do give a new page a share card and a line in `site/src/data/pages.ts`; the build fails without it.

@@ -1,4 +1,4 @@
-// Turns what stage.py and studio.py render into the pictures the website ships: `bun docs/demo-assets/pack.ts <renders>`.
+// Turns what stage.py and props.py render into the pictures the website ships: `bun docs/demo-assets/pack.ts <renders>`.
 import { createRequire } from 'node:module';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -77,9 +77,11 @@ async function grain() {
 const wanted = process.argv.slice(3);
 const on = (part: string) => !wanted.length || wanted.includes(part);
 
-if (on('bucket')) await grain();
-if (on('bucket')) for (const [name, ground] of [['lit', 'blue'], ['dark', 'deep'], ['empty', 'blue']]) await set(name, `bucket-${name}`, 2000, ground);
-if (on('bucket')) await sharp(`${renders}/alone.png`).webp({ quality: 90, alphaQuality: 92, effort: 6 }).toFile(`${out}/bucket-alone.webp`);
+if (on('bucket')) {
+  await grain();
+  for (const [name, ground] of [['lit', 'blue'], ['dark', 'deep'], ['empty', 'blue']]) await set(name, `bucket-${name}`, 2000, ground);
+  await sharp(`${renders}/alone.png`).webp({ quality: 90, alphaQuality: 92, effort: 6 }).toFile(`${out}/bucket-alone.webp`);
+}
 if (on('pro')) {
   const price = readFileSync(`${site}/src/data/pro.ts`, 'utf8').match(/price = (\d+)/)![1];
   for (const light of ['on', 'off']) await set(`pro-${light}`, `price-${price}-${light}`, 2000, light === 'on' ? 'pro' : 'pro-off');
