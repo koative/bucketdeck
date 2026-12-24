@@ -121,6 +121,16 @@ import Testing
   #expect(S3Location(folder: "nonsense") == nil)
 }
 
+/// The page reads the name after the #; anywhere else in the address it would be sent to a server.
+@Test func sampleLinksOpenThePageAboutLinks() async throws {
+  let link = await DemoRepository(assets: []).presignedURL(
+    profile: DemoRepository.studio, credentials: DemoRepository.credentials, bucket: "kestrel-studio",
+    key: "campaigns/yaz #1 & 50% ışık.jpg", versionID: nil, expiresIn: .seconds(3600), downloadFileName: nil)
+  let parts = try #require(URLComponents(url: link, resolvingAgainstBaseURL: false))
+  #expect(parts.host == "bucketdeck.com" && parts.path == "/sample-link/" && parts.query == nil)
+  #expect(parts.fragment == "yaz #1 & 50% ışık.jpg")
+}
+
 /// A release without these could never be updated from inside the app.
 @Test func theAppCanBeUpdated() {
   let info = Bundle.main.infoDictionary ?? [:]

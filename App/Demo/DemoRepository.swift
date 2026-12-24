@@ -173,15 +173,15 @@ actor DemoRepository: S3Repository {
     }
   }
 
+  /// A page on our site that says what a real link does. Browsers don't send what follows the #, so the name stays
+  /// with whoever opens it.
   func presignedURL(
     profile: ConnectionProfile, credentials: S3Credentials, bucket: String, key: String, versionID: String?,
     expiresIn: Duration, downloadFileName: String?
-  ) throws -> URL {
-    profile.endpoint.url.appending(path: bucket).appending(path: key)
-      .appending(queryItems: [
-        URLQueryItem(name: "X-Amz-Expires", value: "\(expiresIn.components.seconds)"),
-        URLQueryItem(name: "X-Amz-Signature", value: "sample"),
-      ])
+  ) -> URL {
+    var link = URLComponents(string: "https://bucketdeck.com/sample-link/")!
+    link.fragment = (key as NSString).lastPathComponent
+    return link.url!
   }
 
   func resolveAWSProfile(_ name: String) -> S3Credentials { Self.credentials }

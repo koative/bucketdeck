@@ -133,7 +133,7 @@ struct ShareLinkView: View {
         VStack(alignment: .leading, spacing: 6) {
           Label(
             source.profile.isDemo
-              ? "This is a sample file, so its link looks real but doesn’t open."
+              ? "This is a sample file. Its link opens a page that shows what a link to your own file does."
               : "Anyone with the link can download this file until it expires.", systemImage: "info.circle")
           if let warning = lifetime?.warning {
             Label {

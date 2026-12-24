@@ -103,7 +103,8 @@ struct ShareLinkSheet: View {
       link = url
       expires = .now + life.seconds
       note =
-        source.profile.isDemo ? "A sample link: sample files can’t be opened from the web." : life.warning
+        source.profile.isDemo
+        ? "A sample file. Its link opens a page that shows what a link to your own file does." : life.warning
       code = await Task.detached { Self.code(url.absoluteString) }.value
     } catch {
       link = nil

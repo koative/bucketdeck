@@ -1,0 +1,57 @@
+---
+// Where the links of the app's sample files lead. The file's name comes after the #, so it never leaves the browser.
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import PageHead from '../components/PageHead.astro';
+import Footer from '../components/Footer.astro';
+import { providers } from '../data/providers';
+---
+
+<Layout title="A Sample Link: Bucketdeck" description="This link points to a sample file in Bucketdeck. A link to a file of your own hands over the file." noindex analytics={false}>
+  <Header plain />
+  <main id="main" class="on-paper">
+    <PageHead title="This was a sample link." thing="chain" height={190}>
+      <p class="lede">It points to <span data-row hidden><strong id="file"></strong>, </span>a sample file in Bucketdeck. Samples never leave the app, so there’s nothing to download here. With a file of your own, you’d have it now.</p>
+    </PageHead>
+    <div class="doc">
+      <h2>What a real link does</h2>
+      <ol>
+        <li>Your file stays in your own bucket, closed to everyone else.</li>
+        <li>Bucketdeck signs a link to that one file. You choose how long it works, from 15 minutes to 7 days.</li>
+        <li>Whoever has the link gets the file straight from your storage, without an account or an app.</li>
+        <li>When the time is up, the link stops working.</li>
+      </ol>
+
+      <h2>Try it with your storage</h2>
+      <p>In Bucketdeck, choose <strong>Add Connection</strong> and pick your service. It takes an access key, and these pages show where to get one:</p>
+      <ul>
+        {providers.map(({ slug, name }) => <li><a href={`/${slug}/`}>{name}</a></li>)}
+      </ul>
+      <p>No Bucketdeck yet? <a href="/">See what it does</a>.</p>
+    </div>
+  </main>
+  <Footer plain />
+</Layout>
+
+<script>
+  import { put } from '../tools/page';
+
+  const show = () => {
+    let name = location.hash.slice(1);
+    try {
+      name = decodeURIComponent(name);
+    } catch {
+      // A cut-off link: its name shows as it is.
+    }
+    put('file', name);
+  };
+  addEventListener('hashchange', show);
+  show();
+</script>
+
+<style>
+  #file {
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+</style>

@@ -114,6 +114,10 @@ struct CopyShareLinkIntent: AppIntent {
     copyToPasteboard(url.absoluteString)
     let expires = (Date.now + lifetime.seconds).formatted(date: .abbreviated, time: .shortened)
     let name = (location.prefix as NSString).lastPathComponent
+    if profile.isDemo {
+      return .result(
+        value: url, dialog: "Copied a link to “\(name)”. It’s a sample file, so there’s nothing to download.")
+    }
     let note = lifetime.warning.map { " \($0)" } ?? ""
     let message = "Copied a link to “\(name)” that works until \(expires).\(note)"
     return .result(value: url, dialog: "\(message) Anyone with it can download the file.")
