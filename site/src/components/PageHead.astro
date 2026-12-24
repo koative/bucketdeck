@@ -1,0 +1,100 @@
+---
+// The top of every page but two: its words, and the one thing that stands for it on the edge of what comes next.
+import Prop from './Prop.astro';
+interface Props {
+  title: string;
+  thing: string;
+  /** How tall the thing stands on a wide screen, in pixels. */
+  height: number;
+  ground?: 'on-blue' | 'on-pro';
+}
+const { title, thing, height, ground = 'on-blue' } = Astro.props;
+---
+
+<div class:list={['page-head', ground]}>
+  <div class="head-words">
+    <slot name="crumbs" />
+    <h1 id="title">{title}</h1>
+    <slot />
+  </div>
+  <div class="head-thing"><Prop name={thing} height={height} eager /></div>
+</div>
+
+<style>
+  .page-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 clamp(24px, 6vw, 100px);
+    align-items: end;
+    overflow: clip;
+    padding: clamp(100px, 9.4vw, 140px) max(var(--gutter), (100vw - var(--measure)) / 2) 0;
+  }
+
+  .head-words {
+    display: grid;
+    gap: 22px;
+    align-self: center;
+    padding-bottom: clamp(40px, 4.6vw, 68px);
+  }
+
+  h1 {
+    max-width: 12em;
+    font-size: clamp(42px, 5.6vw, 80px);
+  }
+
+  .head-thing {
+    position: relative;
+    margin-right: clamp(0px, 3vw, 50px);
+  }
+
+  /* The light it stands in */
+  .head-thing::before {
+    position: absolute;
+    inset: -12% -55% -50%;
+    background: radial-gradient(closest-side, rgb(255 255 255 / 0.2), transparent);
+    content: '';
+  }
+
+  @media (max-width: 900px) {
+    .page-head {
+      grid-template-columns: minmax(0, 1fr);
+      padding-top: 104px;
+    }
+
+    .head-words {
+      padding-bottom: 8px;
+    }
+
+    .head-thing {
+      justify-self: end;
+      margin-right: 6vw;
+    }
+
+    .head-thing :global(.prop) {
+      height: calc(var(--h) * 0.52);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .head-thing :global(.prop img) {
+      transform-origin: 50% 100%;
+      animation: land 0.9s 0.1s both;
+    }
+
+    .head-thing :global(.prop::after) {
+      animation: shade 0.42s 0.1s ease-in both;
+    }
+  }
+
+  @keyframes land {
+    0% { transform: translateY(-150%); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.7); }
+    44% { transform: scale(1.04, 0.93); animation-timing-function: ease-out; }
+    64% { transform: translateY(-5%); animation-timing-function: ease-in; }
+    82% { transform: scale(1.01, 0.985); }
+    100% { transform: none; }
+  }
+
+  @keyframes shade {
+    0% { opacity: 0; transform: scaleX(0.5); }
+  }
+</style>

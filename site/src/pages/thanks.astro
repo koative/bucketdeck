@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
+import PageHead from '../components/PageHead.astro';
 import Footer from '../components/Footer.astro';
 import Code from '../components/Code.astro';
 import { dmg, repo } from '../data/links';
@@ -10,16 +11,15 @@ import { supportEmail } from '../data/pro';
 <Layout title="Your License: Bucketdeck" description="The license key of a Bucketdeck Pro purchase." noindex analytics={false}>
   <Header />
   <main id="main">
-    <div class="page-head on-blue thanks">
-      <h1 id="title">Your Pro license.</h1>
+    <PageHead title="Your Pro license." thing="doorkey" height={360} ground="on-pro">
       <p class="lede" id="status" role="status">There’s no order to look up here. After you buy Bucketdeck Pro, this page shows your license key.</p>
       <noscript><p class="lede">Looking up a key needs JavaScript. Turn it on and reload this page.</p></noscript>
       <div class="actions">
-        <a class="button" id="open" hidden>Open in Bucketdeck</a>
+        <a class="button pro" id="open" hidden>Open in Bucketdeck</a>
         <button class="button" id="again" type="button" hidden>Try Again</button>
         <a id="about" href="/pro/">About Bucketdeck Pro</a>
       </div>
-    </div>
+    </PageHead>
     <section class="section on-paper" id="license" hidden aria-label="License key">
       <div class="license">
         <Code id="key" title="License key" text="" />
@@ -93,3 +93,40 @@ import { supportEmail } from '../data/pro';
   again.addEventListener('click', look);
   look();
 </script>
+
+<style>
+  /* The room stays dark until the key is there. */
+  main :global(.page-head) {
+    min-height: 66svh;
+    transition: background-color 0.7s;
+  }
+
+  main:has(#license[hidden]) :global(.page-head),
+  :global(:root:has(#license[hidden]) .top.on-pro) {
+    background-color: var(--pro-off);
+  }
+
+  main :global(.prop img) {
+    transition: filter 0.7s;
+  }
+
+  main:has(#license[hidden]) :global(.prop img) {
+    filter: brightness(0.5) saturate(0.8);
+  }
+
+  main:has(#license[hidden]) :global(.head-thing::before) {
+    opacity: 0.25;
+  }
+
+  main :global(.actions .button) {
+    min-height: 68px;
+    padding-inline: 32px;
+    font-size: 21px;
+  }
+
+  @media (max-width: 900px) {
+    main :global(.head-words) {
+      align-self: start;
+    }
+  }
+</style>

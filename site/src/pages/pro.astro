@@ -3,7 +3,9 @@ import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
 import Faq from '../components/Faq.astro';
 import Footer from '../components/Footer.astro';
+import Offer from '../components/Offer.astro';
 import Price from '../components/Price.astro';
+import Prop from '../components/Prop.astro';
 import Shot from '../components/Shot.astro';
 import { Check } from '@lucide/astro';
 import costShot from '../../../docs/media/cost-insights.png';
@@ -19,6 +21,7 @@ import { breadcrumbs, faqPage } from '../data/structured';
 const features = [
   {
     title: 'Find what you pay for and never see.',
+    thing: 'coins', height: 210,
     text: 'Cost Insights prices every folder at your provider’s public rate. Then it looks where folders don’t show: uploads that never finished, versions you replaced, and old files that would cost less in a colder storage class.',
     points: [
       `Prices for Amazon S3 in ${Object.keys(amazonRegions).length} regions, Cloudflare R2, Backblaze B2, Wasabi, DigitalOcean Spaces and Hetzner`,
@@ -32,6 +35,7 @@ const features = [
   },
   {
     title: 'Drop a file on the menu bar. Paste its link.',
+    thing: 'chain', height: 150,
     text: 'Quick Share uploads to a folder you choose and puts the link on your clipboard. Drop files, share what’s on the clipboard, or use Services in Finder and Shortcuts.',
     points: [
       'Links on your own domain, or signed links that expire',
@@ -44,6 +48,7 @@ const features = [
   },
   {
     title: 'Change providers without writing a script.',
+    thing: 'van', height: 140,
     text: 'Copy files and whole folders between any two connections: Amazon S3 to R2, a MinIO server to a bucket in another country. Everything passes through your Mac and nowhere else.',
     points: [
       'Keeps content types, metadata and tags where the destination has them',
@@ -56,6 +61,7 @@ const features = [
   },
   {
     title: 'Back up your Mac’s folders to storage you own.',
+    thing: 'clock', height: 210,
     text: 'Pick a folder, a bucket and a schedule. Bucketdeck sends what’s new or changed, tells you if a run fails, and catches up when your Mac was asleep.',
     points: [
       'Every hour, day or week, or only when you ask',
@@ -84,9 +90,9 @@ const table: [string, boolean][] = [
 ];
 
 const terms = [
-  { title: 'Paid once', text: 'The license doesn’t expire and there’s nothing to renew or cancel.' },
-  { title: 'Checked on your Mac', text: 'The license is a signed key. Bucketdeck checks it without a server, so it works offline and nobody counts your launches.' },
-  { title: 'All your own Macs', text: 'One license covers every Mac you use yourself. Paste the same key on each.' },
+  { title: 'Paid once', thing: 'coin', height: 170, text: 'The license doesn’t expire and there’s nothing to renew or cancel.' },
+  { title: 'Checked on your Mac', thing: 'stamp', height: 140, text: 'The license is a signed key. Bucketdeck checks it without a server, so it works offline and nobody counts your launches.' },
+  { title: 'All your own Macs', thing: 'doorkey', height: 216, text: 'One license covers every Mac you use yourself. Paste the same key on each.' },
 ];
 
 const faq = [
@@ -136,34 +142,30 @@ const data = [
   <Header />
 
   <main id="main">
-    <div class="page-head pro-head on-deep">
-      <h1>Pro, for when buckets are part of the job.</h1>
-      <p class="lede">
-        Know what they cost, share from the menu bar, move between providers, and keep your Mac backed up to storage
-        you own.
-      </p>
-      <Price />
-    </div>
-
-    <section class="section on-pale" aria-label="What Pro adds">
-      <div class="pro-features">
-        {features.map(({ title, text, points, image, phone, width, alt }) => (
-          <article class="pro-feature">
-            <div class="pro-feature-text">
+    <Offer page>
+      <section class="features" aria-label="What Pro adds">
+        <p class="intro">
+          Know what they cost, share from the menu bar, move between providers, and keep your Mac backed up to storage
+          you own.
+        </p>
+        {features.map(({ title, text, points, thing, height, image, phone, width, alt }) => (
+          <article>
+            <div class="feature-text">
               <h2>{title}</h2>
               <p>{text}</p>
               <ul class="checks">
-                {points.map((point) => <li><Check size={18} stroke-width={2.6} /><span>{point}</span></li>)}
+                {points.map((point) => <li><Check size={18} stroke-width={2.8} /><span>{point}</span></li>)}
               </ul>
             </div>
-            <figure class="window">
-              <Shot src={image} phone={phone} phoneWidth={630} width={width} alt={alt} />
-            </figure>
+            <div class="shelf" style={`--room: ${height}px; max-width: ${width}px`}>
+              <Prop name={thing} height={height} />
+              <figure class="window"><Shot src={image} phone={phone} phoneWidth={630} width={width} alt={alt} /></figure>
+            </div>
           </article>
         ))}
-      </div>
-      <p class="fine jobs-note">Real Bucketdeck windows, showing the sample files that come with the app.</p>
-    </section>
+        <p class="fine">Real Bucketdeck windows, showing the sample files that come with the app.</p>
+      </section>
+    </Offer>
 
     <section class="section on-paper" aria-labelledby="compare-title">
       <div class="split">
@@ -191,28 +193,223 @@ const data = [
       </div>
     </section>
 
-    <section class="section on-deep" aria-labelledby="license-title">
-      <div class="section-head" style="margin-bottom: 0"><h2 id="license-title">A license, not a lease.</h2></div>
-      <ul class="promises">
-        {terms.map(({ title, text }) => <li><h3>{title}</h3><p>{text}</p></li>)}
+    <section class="section on-pale" aria-labelledby="license-title">
+      <h2 id="license-title">A license, not a lease.</h2>
+      <ul class="terms">
+        {terms.map(({ title, text, thing, height }) => (
+          <li><div class="term-thing"><Prop name={thing} height={height} /></div><h3>{title}</h3><p>{text}</p></li>
+        ))}
       </ul>
     </section>
 
-    <section class="section on-pale" aria-labelledby="faq-title">
+    <section class="section on-paper" aria-labelledby="faq-title">
       <Faq title="Before you buy." items={faq} />
-      <p class="fine jobs-note">
-        <a href="/terms/">Pro terms and refunds</a> · <a href="/privacy/">Privacy</a> ·
+      <p class="fine more">
+        <a href="/terms/">Pro terms and refunds</a> · <a href="/privacy/">Privacy</a> ·{' '}
         <a href={`${docs}/security.md`}>How Bucketdeck handles your data</a>
       </p>
     </section>
 
-    <section class="section on-blue" aria-labelledby="get-title">
-      <div class="section-head" style="margin-bottom: 0">
+    <section class="last on-pro" aria-labelledby="get-title">
+      <div class="last-words">
         <h2 id="get-title">{trialDays} days, everything on.</h2>
         <Price />
       </div>
+      <Prop name="switch" height={440} />
     </section>
   </main>
 
   <Footer />
 </Layout>
+
+<style>
+  .features {
+    display: grid;
+    gap: clamp(64px, 7vw, 110px);
+    width: min(100% - 2 * var(--gutter), var(--measure));
+    margin: 0 auto;
+    padding-bottom: clamp(56px, 6.6vw, 98px);
+  }
+
+  .intro {
+    max-width: 24em;
+    font: 700 clamp(24px, 2.6vw, 38px) / 1.2 var(--display);
+    text-wrap: balance;
+  }
+
+  article {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 30px clamp(34px, 5vw, 80px);
+    align-items: center;
+  }
+
+  article:nth-of-type(even) {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  }
+
+  article:nth-of-type(even) .feature-text {
+    order: 2;
+  }
+
+  .feature-text {
+    display: grid;
+    gap: 18px;
+  }
+
+  .feature-text h2 {
+    font-size: clamp(30px, 3.5vw, 52px);
+  }
+
+  .features p,
+  .checks {
+    color: #f3e6ff;
+  }
+
+  .checks {
+    display: grid;
+    gap: 10px;
+    font-size: 17px;
+  }
+
+  .checks li {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+
+  .checks :global(svg) {
+    margin-top: 4px;
+    color: var(--light);
+  }
+
+  /* Every window is a shelf with one thing on it. */
+  .shelf {
+    --shade: rgb(10 0 30 / 0.6);
+    display: grid;
+    justify-items: end;
+    justify-self: center;
+    width: 100%;
+  }
+
+  .shelf :global(.prop) {
+    z-index: 1;
+    margin-right: 9%;
+  }
+
+  .window {
+    justify-self: stretch;
+  }
+
+  .window :global(img) {
+    filter: drop-shadow(0 2px 4px rgb(28 0 60 / 0.3)) drop-shadow(0 30px 40px rgb(28 0 60 / 0.42));
+  }
+
+  .terms {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: clamp(20px, 2vw, 30px);
+  }
+
+  .terms li {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+  }
+
+  .term-thing {
+    display: flex;
+    align-items: end;
+    height: 226px;
+    padding-left: 26px;
+    border-bottom: 14px solid var(--ink);
+    margin-bottom: 18px;
+  }
+
+  .terms li:first-child .term-thing {
+    border-bottom-left-radius: 5px;
+  }
+
+  .terms li:last-child .term-thing {
+    border-bottom-right-radius: 5px;
+  }
+
+  .terms p {
+    max-width: 23em;
+    color: var(--ink-2);
+  }
+
+  .more {
+    margin-top: 24px;
+  }
+
+  .last {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 40px clamp(30px, 8vw, 130px);
+    align-items: end;
+    overflow: clip;
+    padding: clamp(60px, 7vw, 100px) max(var(--gutter), (100vw - var(--measure)) / 2) 0;
+  }
+
+  .last :global(.prop) {
+    --shade: rgb(10 0 30 / 0.6);
+    margin-right: clamp(0px, 5vw, 90px);
+  }
+
+  .last-words {
+    display: grid;
+    gap: 26px;
+    padding-bottom: clamp(56px, 6vw, 90px);
+  }
+
+  .last :global(.price-figure) {
+    color: var(--light);
+  }
+
+  @media (max-width: 900px) {
+    article,
+    article:nth-of-type(even),
+    .terms {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    article:nth-of-type(even) .feature-text {
+      order: 0;
+    }
+
+    .shelf :global(.prop) {
+      height: calc(var(--h) * 0.6);
+    }
+
+    .terms {
+      gap: 28px;
+    }
+
+    /* One shelf each */
+    .terms .term-thing {
+      height: auto;
+      margin-bottom: 8px;
+      border-bottom-width: 10px;
+      border-radius: 0 0 5px 5px;
+    }
+
+    .term-thing :global(.prop) {
+      height: calc(var(--h) * 0.62);
+    }
+
+    .last {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+
+    .last :global(.prop) {
+      justify-self: end;
+      height: calc(var(--h) * 0.46);
+      margin-right: 6vw;
+    }
+
+    .last-words {
+      padding-bottom: 20px;
+    }
+  }
+</style>

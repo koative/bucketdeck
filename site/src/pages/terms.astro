@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
+import PageHead from '../components/PageHead.astro';
 import Footer from '../components/Footer.astro';
 import { breadcrumbs } from '../data/structured';
 import { repo } from '../data/links';
@@ -10,10 +11,9 @@ import { checkoutURL, price, supportEmail, trialDays } from '../data/pro';
 <Layout title="Bucketdeck Pro Terms and Refunds" description="What a Bucketdeck Pro license covers, how refunds work, and what the app can’t promise." data={[breadcrumbs([{ name: 'Pro terms', path: '/terms/' }])]}>
   <Header />
   <main id="main" class="on-paper">
-    <div class="page-head on-blue">
-      <h1>Pro terms</h1>
+    <PageHead title="Pro terms" thing="pen" height={310}>
       <p class="lede">Short, because the product is simple. These cover the Bucketdeck Pro license.</p>
-    </div>
+    </PageHead>
     <div class="doc">
       {!checkoutURL && <p class="notice">Pro isn’t on sale yet, so these terms aren’t in force. They may change before it is.</p>}
 

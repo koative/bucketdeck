@@ -2,6 +2,7 @@
 import { ArrowRight } from '@lucide/astro';
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
+import PageHead from '../components/PageHead.astro';
 import Faq from '../components/Faq.astro';
 import Footer from '../components/Footer.astro';
 import Shot from '../components/Shot.astro';
@@ -28,12 +29,11 @@ const others = providers.filter((other) => other !== provider);
 >
   <Header />
   <main id="main">
-    <div class="page-head on-blue">
-      <nav aria-label="Breadcrumb"><ol class="crumbs"><li><a href="/">Bucketdeck</a></li><li aria-current="page">{name}</li></ol></nav>
-      <h1>{provider.heading}</h1>
+    <PageHead title={provider.heading} thing="plug" height={290}>
+      <nav slot="crumbs" aria-label="Breadcrumb"><ol class="crumbs"><li><a href="/">Bucketdeck</a></li><li aria-current="page">{name}</li></ol></nav>
       <p class="lede">{provider.lede}</p>
       <div class="actions"><a class="button" href={dmg}>Download for macOS</a></div>
-    </div>
+    </PageHead>
 
     <section class="section on-paper" aria-labelledby="connect-title">
       <div class="split">
@@ -59,10 +59,10 @@ const others = providers.filter((other) => other !== provider);
 
     <section class="section on-pale" aria-labelledby="know-title">
       <div class="section-head"><h2 id="know-title">Good to know about {short}.</h2></div>
-      <dl class="promises facts">
+      <dl class="facts">
         {notes.map(({ title, text }) => <div><dt>{title}</dt><dd>{lines(text)[0]} {lines(text)[1] && <code class="prose-code">{lines(text)[1]}</code>}</dd></div>)}
       </dl>
-      <p class="fine jobs-note">Checked in the {name} documentation on {checked}.</p>
+      <p class="fine">Checked in the {name} documentation on {checked}.</p>
     </section>
 
     <section class="section on-blue" aria-labelledby="app-title">

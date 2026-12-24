@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
+import PageHead from '../components/PageHead.astro';
 import Footer from '../components/Footer.astro';
 import { breadcrumbs } from '../data/structured';
 import { docs, repo } from '../data/links';
@@ -10,10 +11,9 @@ import { supportEmail } from '../data/pro';
 <Layout title="Bucketdeck Support" description="How to reach the people who make Bucketdeck, and what to check when a connection to your S3 storage fails." data={[breadcrumbs([{ name: 'Support', path: '/support/' }])]}>
   <Header plain />
   <main id="main" class="on-paper">
-    <div class="page-head on-blue">
-      <h1>Support</h1>
+    <PageHead title="Support" thing="telephone" height={250}>
       <p class="lede">Questions, bugs and ideas go straight to the people who make Bucketdeck.</p>
-    </div>
+    </PageHead>
     <div class="doc">
       <h2>Reach us</h2>
       <p>

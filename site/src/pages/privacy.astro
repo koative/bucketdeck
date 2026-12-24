@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
+import PageHead from '../components/PageHead.astro';
 import Footer from '../components/Footer.astro';
 import { breadcrumbs } from '../data/structured';
 import { docs, repo } from '../data/links';
@@ -11,10 +12,9 @@ import { checkoutURL, supportEmail } from '../data/pro';
 <Layout title="Privacy: Bucketdeck" description="The Bucketdeck app has no account, no telemetry and no server of its own. What the app, this website and a purchase do with data." data={[breadcrumbs([{ name: 'Privacy', path: '/privacy/' }])]}>
   <Header plain />
   <main id="main" class="on-paper">
-    <div class="page-head on-blue">
-      <h1>Privacy</h1>
+    <PageHead title="Privacy" thing="safe" height={290}>
       <p class="lede">The app has no account, no telemetry and no server of its own.</p>
-    </div>
+    </PageHead>
     <div class="doc">
 
       <h2>The app</h2>

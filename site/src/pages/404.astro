@@ -1,17 +1,40 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
+import PageHead from '../components/PageHead.astro';
 import Footer from '../components/Footer.astro';
 ---
 
 <Layout title="Page Not Found: Bucketdeck" description="This page isn’t here." noindex>
   <Header />
   <main id="main">
-    <div class="page-head on-blue not-found">
-      <h1>No such key.</h1>
+    <PageHead title="No such key." thing="tipped" height={470}>
       <p class="lede">There’s no page at this address. It may have moved, or the link may be broken.</p>
       <div class="actions"><a class="button" href="/">Go to Bucketdeck</a><a href="/tools/">Free S3 tools</a></div>
-    </div>
+    </PageHead>
   </main>
   <Footer />
 </Layout>
+
+<style>
+  /* The bucket lies on the footer. */
+  main :global(.page-head) {
+    min-height: 78svh;
+  }
+
+  main :global(.head-thing) {
+    margin: 0 0 -8px;
+  }
+
+  @media (max-width: 1200px) {
+    main :global(.prop) {
+      height: min(44vw, 400px);
+    }
+  }
+
+  @media (max-width: 900px) {
+    main :global(.prop.prop) {
+      height: 62vw;
+    }
+  }
+</style>
