@@ -19,8 +19,7 @@ test('the page’s bucket holds what the app shows for the sample bucket', () =>
   expect((sum(versions) / 1e9).toFixed(2)).toBe('45.31');
 });
 
-import { layouts, openingWalls, pileRadius, treemap } from './layouts';
-import { Pile } from './pile';
+import { layouts, treemap } from './layouts';
 
 test('a treemap covers its area without leaving it', () => {
   const area = { x: 10, y: 20, w: 300, h: 200 };
@@ -33,15 +32,18 @@ test('a treemap covers its area without leaving it', () => {
 });
 
 test.each([[1280, 860], [375, 812], [1920, 1080], [768, 1024]])('every chapter places every file at %d×%d', (w, h) => {
-  const visible = files.filter((file) => !file.hidden);
-  const pile = new Pile(visible.map((file) => pileRadius(file, /aw26-[^/]+\.(jpg|mp4)$/.test(file.key), w, h)), openingWalls(w, h), h * 3).settle();
-  expect(pile.awake).toBe(false);
-  const boxes = files.map((_, i) => (i < visible.length ? pile.box(i) : pile.box(0)));
-  const scenes = layouts(files, new Set(), w, h, boxes);
+  const photos = files.flatMap((file, i) => (!file.hidden && /aw26-[^/]+\.(jpg|mp4)$/.test(file.key) ? [i] : []));
+  const scenes = layouts(files, new Set(photos), w, h);
   expect(scenes).toHaveLength(8);
   for (const scene of scenes) {
     expect(scene.boxes).toHaveLength(files.length);
     expect(scene.boxes.every((box) => [box.x, box.y, box.w, box.h].every(Number.isFinite) && box.w > 0 && box.h > 0)).toBe(true);
+  }
+  // Every picture has its thing in the opening and on both sides of the copy, inside the page and clear of the words.
+  for (const at of [0, 6, 7]) expect(scenes[at].boxes.flatMap((box, i) => (box.thing ? [i] : []))).toEqual(photos);
+  for (const i of photos) {
+    const { x, y, w: side } = scenes[0].boxes[i];
+    expect([x - side / 2 > 0, x + side / 2 < w, y - side / 2 > h * 0.56]).toEqual([true, true, true]);
   }
   // The tallest folder has to fit under the page's header, and under the text on phones.
   expect(Math.min(...scenes[2].walls.map(({ top }) => top))).toBeGreaterThan(w < 735 ? h * 0.36 : 84);

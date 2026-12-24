@@ -413,7 +413,7 @@ kbd {
 
 .hero h1 {
   max-width: 13em;
-  font-size: clamp(38px, 5.9vw, 96px);
+  font-size: clamp(38px, min(5.9vw, 9.6svh), 96px);
 }
 
 .hero .lede {
@@ -791,10 +791,10 @@ figcaption {
 }
 
 /* Keys */
-.keys {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 clamp(40px, 7vw, 110px);
+.keys-thing {
+  width: min(100%, 460px);
+  height: auto;
+  margin-top: 28px;
 }
 
 .keys li {
@@ -882,7 +882,24 @@ kbd {
 }
 
 .promises p {
+  color: var(--ink-2);
+}
+
+.on-deep .promises p {
   color: #ecf2ff;
+}
+
+/* A thing from the same shelf as the ones in the bucket, beside a heading */
+.with-thing {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 40px;
+}
+
+.with-thing img {
+  flex: none;
+  margin-right: 6vw;
 }
 
 /* What to know about one service */
@@ -909,11 +926,7 @@ kbd {
 /* Questions */
 .faq {
   display: grid;
-  max-width: 860px;
-}
-
-.section > .faq {
-  margin-inline: max(0px, calc((100% - var(--measure)) / 2)) auto;
+  align-content: start;
 }
 
 .faq details {
@@ -1767,8 +1780,7 @@ progress {
     position: static;
   }
 
-  .promises,
-  .keys {
+  .promises {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1873,8 +1885,18 @@ progress {
   }
 
   .keys li {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
+    grid-template-columns: 8.4em minmax(0, 1fr);
+    padding: 14px 0;
+  }
+
+  .keys-thing {
+    max-width: 300px;
+  }
+
+  .with-thing img {
+    width: 110px;
+    height: auto;
+    margin-right: 0;
   }
 
   .tool-list a {

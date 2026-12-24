@@ -1,0 +1,23 @@
+---
+import { supportEmail } from '../data/pro';
+interface Props {
+  title: string;
+  items: { q: string; a: string }[];
+}
+const { title, items } = Astro.props;
+---
+
+<div class="split">
+  <div class="split-head">
+    <h2 id="faq-title">{title}</h2>
+    {supportEmail && <p class="lede">Something else? Write to <a href={`mailto:${supportEmail}`}>{supportEmail}</a>.</p>}
+  </div>
+  <div class="faq">
+    {items.map(({ q, a }) => (
+      <details>
+        <summary>{q}</summary>
+        <p>{a}</p>
+      </details>
+    ))}
+  </div>
+</div>

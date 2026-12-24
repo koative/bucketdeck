@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import type { pages } from '../data/pages';
 import { ground } from './palette';
 import { chapterSVG } from './svg';
+import { things } from './things';
 
 type Page = (typeof pages)[number];
 const [width, height] = [1200, 630];
@@ -32,7 +33,7 @@ const text = (words: string, size: number, wide: number) =>
 
 const draw = {
   icon: async () => ({ input: Buffer.from(await icon()), left: 620, top: 24 }),
-  pile: async () => ({ input: await sharp(Buffer.from(chapterSVG(0, 520, 560))).png().toBuffer(), left: 650, top: 0 }),
+  pile: async () => ({ input: await sharp(Buffer.from(chapterSVG(0, 520, 560, { things: await things(320, 'png') }))).png().toBuffer(), left: 650, top: 0 }),
   // The scene leaves its upper half to the words on the page; the card wants the map alone.
   sizes: async () => ({ input: await sharp(Buffer.from(chapterSVG(5, 560, 1500, { background: ground.pale }))).extract({ left: 0, top: 870, width: 560, height: 630 }).png().toBuffer(), left: 640, top: 0 }),
 };

@@ -1,6 +1,9 @@
 """Renders the sample bucket's pictures: product shots of a design brand that doesn't exist.
 
     blender -b -P studio.py -- <output-folder> [scene ...] [--draft]
+    blender -b -P studio.py -- <output-folder> [object ...] --objects [--draft]
+
+With --objects it renders what the pictures show, one thing at a time and without a background, for the website.
 """
 import math
 import os
@@ -12,8 +15,8 @@ import bpy
 from mathutils import Vector
 
 args = sys.argv[sys.argv.index("--") + 1 :]
-draft = "--draft" in args
-out, *wanted = [a for a in args if a != "--draft"]
+draft, cut_out = "--draft" in args, "--objects" in args
+out, *wanted = [a for a in args if not a.startswith("--")]
 
 COBALT, NAVY, SKY = "#1f4fe0", "#0b1a5c", "#7fb0ff"
 CORAL, PINK, RED = "#ff5a47", "#ffb3b8", "#e0301e"
@@ -699,6 +702,160 @@ def film(name, build, seconds):
             os.path.join(out, name + ".mp4")], check=True)
 
 
+# The things in the pictures, for the website
+
+
+def pencils():
+    turned([(0, 0), (0.6, 0), (0.62, 0.1), (0.62, 1.3)], (0, 0, 0), gloss(WHITE), 0.06)
+    for k, (color, x, y, lean, side) in enumerate(((CORAL, -0.3, 0.1, -13, 6), (SUN, 0.0, 0.25, 2, 9), (VIOLET, 0.3, 0.05, 12, 5), (GREEN, 0.05, -0.2, -3, -7))):
+        hub = bpy.data.objects.new("pencil", None)
+        bpy.context.collection.objects.link(hub)
+        long = 1.75 + 0.14 * (k % 3)
+        for o in (drum(0.13, long, (0, 0, 0), gloss(color), 0.01), turned([(0.13, 0), (0.05, 0.3), (0, 0.4)], (0, 0, long), paint(SAND)),
+            turned([(0.052, 0), (0.02, 0.09), (0, 0.12)], (0, 0, long + 0.29), paint(color))):
+            o.parent = hub
+        hub.location, hub.rotation_euler = (x, y, 0.12), (math.radians(side), math.radians(lean), 0)
+
+
+def cine_camera():
+    box((2.3, 0.9, 1.35), (0, 0, 0), gloss(VIOLET), 0.16)
+    for x, r in ((-0.62, 0.62), (0.6, 0.52)):
+        for radius, thick, m, y in ((r, 0.34, gloss(VIOLET), 0), (r * 0.72, 0.4, paint(LILAC), 0), (r * 0.2, 0.46, gloss(SUN), 0)):
+            o = drum(radius, thick, (0, 0, 0), m, 0.05, (90, 0, 0))
+            o.location = (x, y, 1.3 + r * 0.93)
+    for radius, long, x, m in ((0.34, 0.5, 1.3, gloss(INK)), (0.46, 0.34, 1.62, gloss(SUN)), (0.34, 0.36, 1.64, paint("#1b2350", 0.08))):
+        o = drum(radius, long, (0, 0, 0), m, 0.05, (0, 90, 0))
+        o.location = (x, 0, 0.68)
+    for x, color in ((-0.75, CORAL), (-0.4, SUN)):
+        o = drum(0.11, 0.1, (0, 0, 0), gloss(color), 0.03, (90, 0, 0))
+        o.location = (x, -0.47, 0.98)
+    box((0.95, 0.06, 0.3), (-0.52, -0.45, 0.3), paint(LILAC), 0.03)
+
+
+def color_discs(colors, gap, turn):
+    for k, color in enumerate(colors):
+        r = 1.1 - 0.13 * (k % 3)
+        o = drum(r, 0.2, (0, 0, 0), gloss(color), 0.08, (90, 0, turn))
+        o.location = ((k - (len(colors) - 1) / 2) * gap, 0, r)
+
+
+def swatch_blocks():
+    for k, (color, high) in enumerate(((CORAL, 0.9), (SUN, 0.5), (MINT, 1.3), (LILAC, 0.6), (GREEN, 1.0), (PINK, 0.5), (AMBER, 0.45), (VIOLET, 0.8), (WHITE, 0.4))):
+        box((0.92, 0.92, high), (k % 3 - 1, 1 - k // 3, 0), paint(color, 0.4), 0.1)
+    ball(0.32, (1, -1, 0.4), gloss(CORAL))
+
+
+def nested_arches():
+    for w, h, color, y in ((3.0, 3.5, CORAL, 0), (2.06, 2.55, PINK, -0.12), (1.16, 1.66, SUN, -0.24)):
+        arch(w, h, 0.9, 0.42, (0, y, 0), paint(color, 0.45))
+
+
+def stair_ball():
+    steps(4, (1.7, 0.62, 0.5), (-1.2, 0, 0), paint(AMBER, 0.45))
+    ball(0.46, (-0.28, -0.1, 0.98), gloss(CORAL))
+
+
+def night_lamp():
+    box((1.9, 1.5, 0.7), (0, 0, 0), gloss(VIOLET), 0.12)
+    lamp((0, 0, 0.7), SUN, 0.9, 90)
+
+
+def head_phones():
+    drum(0.55, 0.3, (0, 0, 0), gloss(SUN), 0.06)
+    ball(1.12, (0, 0, 0.2), paint(WHITE, 0.45))
+    headphones((0, 0, 1.32), VIOLET, 1.05, 24, -6)
+
+
+def two_vases():
+    turned([(0, 0), (0.6, 0), (0.95, 0.5), (0.9, 1.2), (0.4, 1.85), (0.26, 2.3), (0.36, 2.6)], (-0.55, 0.3, 0), paint(WHITE, 0.55), 0.06)
+    turned([(0, 0), (0.42, 0), (0.55, 0.26), (0.36, 0.62), (0.58, 1.08), (0.36, 1.5), (0.52, 1.9), (0.42, 2.1)], (0.62, -0.35, 0), gloss(CORAL), 0.05)
+
+
+def padlock():
+    box((2.3, 0.95, 1.9), (0, 0, 0), gloss(VIOLET), 0.36, segments=12)
+    tube([(-0.72, 0, 1.6), (-0.72, 0, 2.3), (-0.5, 0, 2.86), (0, 0, 3.08), (0.5, 0, 2.86), (0.72, 0, 2.3), (0.72, 0, 1.6)], 0.2, metal("#e6e6ee", 0.16))
+    front = drum(0.46, 0.1, (0, 0, 0), gloss(SUN), 0.04, (90, 0, 0))
+    front.location = (0, -0.49, 0.98)
+    hole = drum(0.13, 0.12, (0, 0, 0), paint(PLUM), 0.0, (90, 0, 0))
+    hole.location = (0, -0.5, 1.07)
+    box((0.12, 0.12, 0.3), (0, -0.5, 0.74), paint(PLUM), 0.0)
+
+
+def key(wide, at, color, legend, ink, turn=0):
+    """A keycap: narrower at the top, its legend standing out a little."""
+    o = box((wide, 1, 0.62), (0, 0, 0), gloss(color), 0)
+    for v in o.data.vertices:
+        if v.co.z > 0:
+            v.co.x, v.co.y = v.co.x - math.copysign(0.11, v.co.x), v.co.y - math.copysign(0.11, v.co.y)
+    o.modifiers.clear()
+    edge = o.modifiers.new("edge", "BEVEL")
+    edge.width, edge.segments = 0.13, 10
+    hub = bpy.data.objects.new("key", None)
+    bpy.context.collection.objects.link(hub)
+    parts = [o]
+    if legend == "command":
+        line, half, r = paint(ink, 0.5), 0.1, 0.085
+        for x in (-half, half):
+            for y in (-half, half):
+                parts.append(ring(r, 0.026, (x + math.copysign(r, x), y + math.copysign(r, y), 0.63), line))
+            parts.append(tube([(x, -half - r, 0.63), (x, half + r, 0.63)], 0.026, line))
+        for y in (-half, half):
+            parts.append(tube([(-half - r, y, 0.63), (half + r, y, 0.63)], 0.026, line))
+    elif legend:
+        words = bpy.data.curves.new("legend", "FONT")
+        words.body, words.size, words.extrude, words.align_x, words.align_y = legend, 0.56 if len(legend) == 1 else 0.3, 0.02, "CENTER", "CENTER"
+        words.font = bpy.data.fonts.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../site/src/assets/fonts/funnel-display-800.ttf"))
+        parts.append(add(words, paint(ink, 0.5), (0, 0, 0.625)))
+    for part in parts:
+        part.parent = hub
+    hub.location, hub.rotation_euler = at, (0, 0, math.radians(turn))
+
+
+def keyboard():
+    key(1.32, (-0.62, 0.56, 0), VIOLET, "command", WHITE)
+    key(1, (0.62, 0.56, 0), WHITE, "K", INK)
+    key(1, (1.7, 0.56, 0), CORAL, "F", WHITE)
+    key(3.48, (0.46, -0.56, 0), SUN, "space", INK)
+
+
+# What each picture is about, and from which side it is seen.
+objects = {
+    "aw26-arches": (nested_arches, 16), "aw26-chair": (lambda: chair((0, 0, 0), SUN, 1, 16), 0), "aw26-flat-lay": (pencils, 0),
+    "aw26-glass-turn": (lambda: color_discs((MINT, VIOLET, SUN), 1.0, -44), 0), "aw26-glass": (lambda: color_discs((CORAL, SUN, MINT, LILAC, PINK), 0.72, -56), 0),
+    "aw26-headphones": (head_phones, 0), "aw26-hero": (stair_ball, 20), "aw26-lamp-night": (night_lamp, 18),
+    "aw26-lamp": (lambda: lamp((0, 0, 0), RED, 1, 60), 0), "aw26-radio": (lambda: radio((0, 0, 0), GREEN, 1, 14), 0), "aw26-set-walk": (cine_camera, -20),
+    "aw26-speaker": (lambda: speaker((0, 0, 0), MINT, 1, 14, strap=CORAL), 0), "aw26-swatches": (swatch_blocks, 32), "aw26-vases": (two_vases, 0),
+    # And two that are in no picture.
+    "keys": (keyboard, 24, 1500, 0.95), "lock": (padlock, 26, 1100, 0.14),
+}
+
+
+def cut(name, build, side, pixels=720, height=0.1):
+    """One thing on nothing: `side` degrees round it, seen from a little above."""
+    scene = begin("#e6edff", 0.55)
+    build()
+    parts = [o for o in bpy.data.objects if o.type in ("MESH", "CURVE", "FONT")]
+    bpy.context.view_layer.update()
+    corners = [o.matrix_world @ Vector(c) for o in parts for c in o.bound_box]
+    low, high = (Vector(f(c[i] for c in corners) for i in range(3)) for f in (min, max))
+    middle, reach = (low + high) / 2, (high - low).length
+    a = math.radians(side)
+
+    def round_it(x, y, z):
+        return middle + Vector((x * math.cos(a) + y * math.sin(a), -x * math.sin(a) + y * math.cos(a), z)) * reach
+
+    softbox(round_it(-1.6, -1.9, 2.3), middle, reach * 0.8, 430 * reach ** 2 / 5, "#fff3e2")
+    softbox(round_it(2.4, -1.2, 0.9), middle, reach * 1.6, 110 * reach ** 2 / 5, "#dfe9ff")
+    softbox(round_it(0.8, 2.2, 1.8), middle, reach, 170 * reach ** 2 / 5)
+    camera = shoot(round_it(0, -4.6, 4.6 * height), middle, 160, 64)
+    camera.data.sensor_width = 36
+    scene.render.film_transparent = True
+    scene.render.resolution_x = scene.render.resolution_y = pixels // 2 if draft else pixels
+    scene.render.image_settings.file_format, scene.render.image_settings.color_mode = "PNG", "RGBA"
+    scene.render.filepath = os.path.join(out, name + ".png")
+    bpy.ops.render.render(write_still=True)
+
+
 stills = {
     "aw26-arches": arches_sky, "aw26-chair": chair_window, "aw26-flat-lay": flat_lay, "aw26-glass": glass_discs,
     "aw26-headphones": headphones_violet, "aw26-hero": set_group, "aw26-lamp": lamp_amber, "aw26-lamp-night": lamp_night,
@@ -707,6 +864,10 @@ stills = {
 films = {"aw26-glass-turn": (glass_turn, 4), "aw26-set-walk": (set_walk, 5)}
 
 out = os.path.abspath(out)
+if cut_out:
+    for name in wanted or objects:
+        cut(name, *objects[name])
+    sys.exit()
 for name in wanted or [*stills, *films]:
     if name in films:
         film(name, *films[name])

@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
+import Faq from '../components/Faq.astro';
 import Footer from '../components/Footer.astro';
 import Price from '../components/Price.astro';
 import Shot from '../components/Shot.astro';
@@ -12,7 +13,7 @@ import copyShot from '../assets/pro-copy.png';
 import backupsShot from '../assets/pro-backups.png';
 import { docs, site } from '../data/links';
 import { amazonRegions } from '../data/prices';
-import { checkoutURL, price, supportEmail, trialDays } from '../data/pro';
+import { checkoutURL, price, trialDays } from '../data/pro';
 import { breadcrumbs, faqPage } from '../data/structured';
 
 const features = [
@@ -198,21 +199,10 @@ const data = [
     </section>
 
     <section class="section on-pale" aria-labelledby="faq-title">
-      <div class="section-head">
-        <h2 id="faq-title">Before you buy.</h2>
-      </div>
-      <div class="faq">
-        {faq.map(({ q, a }) => (
-          <details>
-            <summary>{q}</summary>
-            <p>{a}</p>
-          </details>
-        ))}
-      </div>
+      <Faq title="Before you buy." items={faq} />
       <p class="fine jobs-note">
         <a href="/terms/">Pro terms and refunds</a> · <a href="/privacy/">Privacy</a> ·
         <a href={`${docs}/security.md`}>How Bucketdeck handles your data</a>
-        {supportEmail && <> · <a href={`mailto:${supportEmail}`}>{supportEmail}</a></>}
       </p>
     </section>
 

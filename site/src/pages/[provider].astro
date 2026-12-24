@@ -2,6 +2,7 @@
 import { ArrowRight } from '@lucide/astro';
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
+import Faq from '../components/Faq.astro';
 import Footer from '../components/Footer.astro';
 import Shot from '../components/Shot.astro';
 import gridShot from '../../../docs/media/browser-grid.png';
@@ -78,10 +79,7 @@ const others = providers.filter((other) => other !== provider);
     </section>
 
     <section class="section on-paper" aria-labelledby="faq-title">
-      <div class="section-head"><h2 id="faq-title">Questions about {short}.</h2></div>
-      <div class="faq">
-        {faq.map(({ q, a }) => <details><summary>{q}</summary><p>{a}</p></details>)}
-      </div>
+      <Faq title={`Questions about ${short}.`} items={faq} />
     </section>
 
     <section class="section on-deep" aria-labelledby="others-title">

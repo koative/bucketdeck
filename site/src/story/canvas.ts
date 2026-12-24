@@ -1,7 +1,6 @@
 import { kinds, type Kind, type Stored } from './bucket';
-import { bucketPath, isPhone, layouts, openingWalls, pileRadius, type Box, type Scene, type Walls } from './layouts';
+import { bucketPath, isPhone, layouts, type Scene, type Walls } from './layouts';
 import { chapterGround, hiddenColor, onBlue, onPale } from './palette';
-import { Pile } from './pile';
 
 /** What the page hands over: `[key, bytes, kind, hidden, photo]`. */
 export type Row = [string, number, number, Stored['hidden'] | null, number];
@@ -32,44 +31,49 @@ const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low,
 const rgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
 const both = Object.fromEntries(kinds.map((kind) => [kind, [rgb(onBlue[kind]), rgb(onPale[kind])]])) as Record<Kind, number[][]>;
 
-export function startStory(canvas: HTMLCanvasElement, rows: Row[], sprite: string, pictures: string[]) {
+/** Down with gravity, one small bounce, still. From 0 to 1. */
+const land = (t: number) => (t < 0.64 ? (t / 0.64) ** 2 : 1 - 0.05 * Math.sin(((t - 0.64) / 0.36) * Math.PI));
+
+export function startStory(canvas: HTMLCanvasElement, rows: Row[], sprite: string, thingSprite: string, pictures: string[]) {
   const context = canvas.getContext('2d')!;
   const files: Stored[] = rows.map(([key, bytes, kind, hidden]) => ({ key, bytes, kind: kinds[kind], ...(hidden && { hidden }) }));
   const photo = rows.map((row) => row[4]);
   const photos = new Set(photo.flatMap((index, file) => (index >= 0 ? [file] : [])));
-  const visible = files.flatMap((file, index) => (file.hidden ? [] : [index]));
   const stops = [...document.querySelectorAll<HTMLElement>('[data-scene]')];
+  const hero = document.querySelector<HTMLElement>('.hero .fine')!;
   const words = [...document.querySelectorAll<HTMLElement>('.story .words')];
   const masks = new Map<HTMLElement, HTMLCanvasElement>();
+  // Things are drawn after the tiles they stand on. Which one is in front is the same in every chapter.
+  let tilesFirst: number[] = [];
   const still = matchMedia('(prefers-reduced-motion: reduce)');
 
   let width = 0;
   let height = 0;
-  let pile: Pile;
   let scenes: Scene[] = [];
   let tops: number[] = [];
   let at = -1;
   let running = 0;
   let onScreen = true;
   let last = 0;
-  let owed = 0;
-  let pointer: { x: number; y: number; reach: number } | undefined;
+  /** When the files, and then the things on them, started to fall in. */
+  let begun = 0;
+  let thingsBegun = 0;
+  let arrived = false;
+  /** The tiles rise a little under the pointer, which it reaches late. */
+  let pointer: { x: number; y: number } | undefined;
+  const swell = { x: 0, y: 0, force: 0 };
 
   const small = new Image();
   small.src = sprite;
   small.onload = () => wake();
+  const things = new Image();
+  things.src = thingSprite;
+  things.onload = () => wake();
   // The big pictures only matter once someone scrolls towards them.
   let large: HTMLImageElement[] = [];
   const loadLarge = () => {
     if (large.length) return;
     large = pictures.map((source) => Object.assign(new Image(), { src: source, onload: () => wake() }));
-  };
-
-  const pileBoxes = (): Box[] => {
-    const boxes: Box[] = [];
-    visible.forEach((file, i) => (boxes[file] = pile.box(i)));
-    files.forEach((file, i) => file.hidden && (boxes[i] = { x: width / 2, y: height * 1.3, w: 6, h: 6, r: 1, alpha: 0, angle: 0 }));
-    return boxes;
   };
 
   function resize() {
@@ -85,13 +89,11 @@ export function startStory(canvas: HTMLCanvasElement, rows: Row[], sprite: strin
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
     context.setTransform(scale, 0, 0, scale, 0, 0);
-    const first = !pile;
-    pile = new Pile(visible.map((file) => pileRadius(files[file], photo[file] >= 0, width, height)), openingWalls(width, height), height * 2.4);
     // Only the first arrival is worth watching.
-    if (!first || still.matches || scrollY > height * 0.5) pile.settle();
-    // The first tiles are in view as the page appears.
-    else for (let step = 0; step < 40; step++) pile.step();
-    scenes = layouts(files, photos, width, height, pileBoxes());
+    if (scenes.length || still.matches || scrollY > height * 0.5) arrived = true;
+    scenes = layouts(files, photos, width, height, hero.getBoundingClientRect().bottom - box.top);
+    const front = files.map((_, i) => scenes[0].boxes[i].z ?? -1);
+    tilesFirst = files.map((_, i) => i).sort((a, b) => front[a] - front[b] || a - b);
     measure();
   }
   const measure = () => {
@@ -121,18 +123,40 @@ export function startStory(canvas: HTMLCanvasElement, rows: Row[], sprite: strin
     at = at < 0 || still.matches ? goal : at + (goal - at) * (1 - Math.exp(-elapsed / 90));
     if (Math.abs(goal - at) < 0.0005) at = goal;
     if (at > 0.15) loadLarge();
-    const stirring = pile.awake && at < 1;
-    if (stirring) {
-      // Sixty steps a second, whatever the display does.
-      for (owed += elapsed; owed >= 16; owed -= 16.7) pile.step(pointer);
-      scenes[0].boxes = pileBoxes();
+    begun ||= time;
+    if (things.complete) thingsBegun ||= Math.max(time, begun + 420);
+    arrived ||= at >= 1 || (thingsBegun > 0 && time - thingsBegun > 1500);
+    const force = pointer && at < 1 ? 1 : 0;
+    const pull = 1 - Math.exp(-elapsed / 110);
+    if (pointer) {
+      if (swell.force < 0.02) Object.assign(swell, pointer);
+      swell.x += (pointer.x - swell.x) * pull;
+      swell.y += (pointer.y - swell.y) * pull;
     }
-    draw();
+    swell.force += (force - swell.force) * pull;
+    const stirring = !arrived || Math.abs(force - swell.force) > 0.004 || (pointer && Math.hypot(pointer.x - swell.x, pointer.y - swell.y) > 0.5);
+    draw(time);
     running = 0;
     if (onScreen && (stirring || at !== goal)) running = requestAnimationFrame(frame);
   }
 
-  function draw() {
+  /** Where a file of the opening is right now: on its way down, or lifted by the pointer. */
+  function opening(i: number, time: number): { up: number; lean: number } {
+    const { x, y, w, z, thing } = scenes[0].boxes[i];
+    if (!arrived) {
+      // The bottom row first, and no row in one piece.
+      const late = thing ? 70 * z! : ((scenes[0].walls[0].bottom - y) / height) * 2600 + ((i * 0.618034) % 1) * 160;
+      const t = clamp((time - (thing ? thingsBegun || time : begun) - late) / (thing ? 760 : 520));
+      const left = 1 - land(t);
+      return { up: left * (y + w), lean: thing ? left * (z! % 2 ? 0.7 : -0.7) : 0 };
+    }
+    if (swell.force < 0.004) return { up: 0, lean: 0 };
+    const reach = Math.min(width, height) * 0.11;
+    const lift = swell.force * Math.exp(-((x - swell.x) ** 2 + (y - swell.y) ** 2) / (2 * reach ** 2));
+    return { up: lift * reach * (thing ? 0.2 : 0.14), lean: thing ? lift * clamp((x - swell.x) / reach, -1, 1) * 0.16 : 0 };
+  }
+
+  function draw(time: number) {
     context.clearRect(0, 0, width, height);
     const index = Math.min(Math.floor(at), scenes.length - 1);
     const next = Math.min(index + 1, scenes.length - 1);
@@ -160,9 +184,13 @@ export function startStory(canvas: HTMLCanvasElement, rows: Row[], sprite: strin
 
     // A copy leaves the original where it was.
     if (index >= 6) {
-      for (let i = 0; i < count; i++) {
-        const { x, y, w, h, r, alpha } = scenes[6].boxes[i];
+      for (const i of tilesFirst) {
+        const { x, y, w, h, r, alpha, thing } = scenes[6].boxes[i];
         if (!alpha) continue;
+        if (thing) {
+          drawThing(photo[i], x - w / 2, y - h / 2, w);
+          continue;
+        }
         context.fillStyle = onBlue[files[i].kind];
         context.beginPath();
         context.roundRect(x - w / 2, y - h / 2, w, h, r);
@@ -170,14 +198,15 @@ export function startStory(canvas: HTMLCanvasElement, rows: Row[], sprite: strin
       }
     }
 
-    for (let i = 0; i < count; i++) {
+    for (const i of tilesFirst) {
       const a = from.boxes[i];
       const b = to.boxes[i];
       if (a.alpha === 0 && b.alpha === 0) continue;
       const wait = (((i * 0.618034) % 1) * 0.55 + (i / count) * 0.45) * (flying ? 0.62 : 0.38);
       const u = smooth(clamp((t - wait) / (1 - (flying ? 0.62 : 0.38))));
       const v = 1 - u;
-      const ay = a.y - (index === 1 ? drift : 0);
+      const { up, lean } = index ? { up: 0, lean: 0 } : opening(i, time);
+      const ay = a.y - up - (index === 1 ? drift : 0);
       const by = b.y - (next === 1 && index !== 1 ? drift : 0);
       const w = a.w * v + b.w * u;
       const h = a.h * v + b.h * u;
@@ -185,9 +214,11 @@ export function startStory(canvas: HTMLCanvasElement, rows: Row[], sprite: strin
       const x = a.x * v + b.x * u;
       const y = ay * v + by * u - (flying ? Math.sin(Math.PI * u) * height * (0.13 + ((i * 7) % 11) * 0.012) : 0);
       if (alpha < 0.01 || x + w < -60 || x - w > width + 60 || y + h < -60 || y - h > height + 60) continue;
-      const angle = a.angle * v + b.angle * u + (flying ? Math.sin(Math.PI * u) * 1.2 : 0);
+      const angle = (a.angle + lean) * v + b.angle * u + (flying ? Math.sin(Math.PI * u) * (a.thing ? 0.5 : 1.2) : 0);
       const r = a.r * v + b.r * u;
-      context.globalAlpha = alpha;
+      // A thing turns into its file's tile on the way, once it's small.
+      const standing = clamp(((a.thing ? v : 0) + (b.thing ? u : 0) - 0.18) / 0.14);
+      context.globalAlpha = alpha * (1 - standing);
       const upright = Math.abs(angle) < 0.001;
       if (!upright) {
         context.save();
@@ -197,7 +228,14 @@ export function startStory(canvas: HTMLCanvasElement, rows: Row[], sprite: strin
       const left = upright ? x - w / 2 : -w / 2;
       const top = upright ? y - h / 2 : -h / 2;
       const file = files[i];
-      if (file.hidden) drawHidden(left, top, w, h, r);
+      if (standing > 0) {
+        context.globalAlpha = alpha * standing;
+        drawThing(photo[i], left, top, w);
+        context.globalAlpha = alpha * (1 - standing);
+      }
+      if (standing === 1) {
+        // Nothing of the tile is left to draw.
+      } else if (file.hidden) drawHidden(left, top, w, h, r);
       else if (photo[i] >= 0 && w > 9 && h > 9 && small.complete && small.naturalWidth) {
         drawPhoto(photo[i], left, top, w, h, r);
         if (file.kind === 'video' && w > 60) drawPlay(left + w / 2, top + h / 2, Math.min(w, h) * 0.13);
@@ -257,6 +295,11 @@ export function startStory(canvas: HTMLCanvasElement, rows: Row[], sprite: strin
     context.clip();
     context.drawImage(sharp ? picture : small, source.x + (source.w - w * zoom) / 2, source.y + (source.h - h * zoom) / 2, w * zoom, h * zoom, x, y, w, h);
     context.restore();
+  }
+
+  function drawThing(index: number, x: number, y: number, side: number) {
+    const cell = things.naturalHeight;
+    if (things.complete && cell) context.drawImage(things, index * cell, 0, cell, cell, x, y, side, side);
   }
 
   function drawPlay(x: number, y: number, size: number) {
@@ -352,9 +395,12 @@ export function startStory(canvas: HTMLCanvasElement, rows: Row[], sprite: strin
   if (matchMedia('(hover: hover)').matches) {
     canvas.closest<HTMLElement>('.story')!.addEventListener('pointermove', ({ clientX, clientY }) => {
       if (still.matches || at >= 1) return;
-      pointer = { x: clientX, y: clientY - canvas.getBoundingClientRect().top, reach: Math.min(width, height) * 0.13 };
-      pile.wake();
+      pointer = { x: clientX, y: clientY - canvas.getBoundingClientRect().top };
       wake();
     }, { passive: true });
+    document.documentElement.addEventListener('pointerleave', () => {
+      pointer = undefined;
+      wake();
+    });
   }
 }

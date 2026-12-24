@@ -109,6 +109,6 @@ const legend = (colors: Record<string, string>) => Object.entries(colors).map(([
     import { startStory } from '../story/canvas';
 
     const { rows, pictures } = JSON.parse(document.getElementById('bucket')!.textContent!);
-    startStory(document.querySelector<HTMLCanvasElement>('.stage canvas')!, rows, '/story/sprite.webp', pictures);
+    startStory(document.querySelector<HTMLCanvasElement>('.stage canvas')!, rows, '/story/sprite.webp', '/story/things.webp', pictures);
   </script>
 </div>

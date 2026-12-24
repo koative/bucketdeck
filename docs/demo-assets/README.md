@@ -8,6 +8,14 @@ Fictional sample objects for the app's sample bucket, screenshots and local S3 t
 blender -b -P docs/demo-assets/studio.py -- docs/demo-assets/studio aw26-lamp   # one picture; all of them without a name
 ```
 
+The website shows the same things without their sets, standing in the bucket. `--objects` renders those cut out, as PNG:
+
+```sh
+blender -b -P docs/demo-assets/studio.py -- <folder> aw26-radio --objects
+```
+
+Each picture needs one, trimmed and set on the bottom edge of a 480-pixel square WebP in `site/src/assets/story/things/` under the picture’s name, and a place in both stands in `site/src/story/layouts.ts`.
+
 Add `--draft` for a small, fast version while you work on a scene. The films need `ffmpeg`. The colors are the app's own: cobalt, coral, amber, violet and mint.
 
 Run [`scripts/seed-demo.sh`](../../scripts/seed-demo.sh) against two disposable buckets (`kestrel-studio` and `kestrel-platform` by default) to upload them, together with generated placeholder backups, logs, releases, exports and customer uploads (about 3,300 objects).

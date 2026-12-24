@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
+import Faq from '../components/Faq.astro';
 import Footer from '../components/Footer.astro';
 import Price from '../components/Price.astro';
 import Shot from '../components/Shot.astro';
@@ -18,6 +19,8 @@ import costPhoneShot from '../assets/cost-phone.png';
 import quickShareShot from '../assets/pro-quick-share.png';
 import copyShot from '../assets/pro-copy.png';
 import backupsShot from '../assets/pro-backups.png';
+import keysThing from '../assets/story/keys.webp';
+import lockThing from '../assets/story/lock.webp';
 import { dmg, docs, repo, site } from '../data/links';
 import { appStoreURL } from '../data/mobile';
 import { checkoutURL, price, trialDays } from '../data/pro';
@@ -276,8 +279,9 @@ const data = [
             Bucketdeck is SwiftUI, not a web page in a window. Drag files out to Finder, find favorite folders in Spotlight,
             and build Shortcuts that copy a share link.
           </p>
+          <Image class="keys-thing" src={keysThing} alt="" width={460} densities={[1, 2]} />
         </div>
-        <ul class="keys" style="grid-template-columns: minmax(0, 1fr)">
+        <ul class="keys">
           {keys.map(({ caps, text }) => (
             <li><span class="caps">{caps.map((cap) => <kbd>{cap}</kbd>)}</span><span>{text}</span></li>
           ))}
@@ -285,7 +289,7 @@ const data = [
       </div>
     </section>
 
-    <section class="section on-deep" id="phone" aria-labelledby="phone-title">
+    <section class="section on-blue" id="phone" aria-labelledby="phone-title">
       <div class="phone">
         <div class="section-head">
           <h2 id="phone-title">{appStoreURL ? 'Your buckets, on iPhone and iPad.' : 'Next stop: iPhone and iPad.'}</h2>
@@ -336,14 +340,17 @@ const data = [
       </div>
     </section>
 
-    <section class="section on-deep" id="security" aria-labelledby="security-title">
-      <div class="section-head" style="margin-bottom: 0">
-        <h2 id="security-title">Read-only until you say so.</h2>
-        <p class="lede">
-          Uploads, moves, renames and deletes appear only after you turn on Allow changes for a connection, and Bucketdeck
-          checks the setting again before each change.
-        </p>
-        <p><a href={`${docs}/security.md`}>How Bucketdeck handles your data</a></p>
+    <section class="section on-pale" id="security" aria-labelledby="security-title">
+      <div class="with-thing">
+        <div class="section-head" style="margin-bottom: 0">
+          <h2 id="security-title">Read-only until you say so.</h2>
+          <p class="lede">
+            Uploads, moves, renames and deletes appear only after you turn on Allow changes for a connection, and Bucketdeck
+            checks the setting again before each change.
+          </p>
+          <p><a href={`${docs}/security.md`}>How Bucketdeck handles your data</a></p>
+        </div>
+        <Image src={lockThing} alt="" width={250} densities={[1, 2]} />
       </div>
       <ul class="promises">
         <li>
@@ -373,18 +380,8 @@ const data = [
       </ul>
     </section>
 
-    <section class="section on-pale" id="faq" aria-labelledby="faq-title">
-      <div class="section-head">
-        <h2 id="faq-title">Questions, answered.</h2>
-      </div>
-      <div class="faq">
-        {faq.map(({ q, a }) => (
-          <details>
-            <summary>{q}</summary>
-            <p>{a}</p>
-          </details>
-        ))}
-      </div>
+    <section class="section on-paper" id="faq" aria-labelledby="faq-title">
+      <Faq title="Questions, answered." items={faq} />
     </section>
 
     <section class="close" aria-labelledby="get-title">

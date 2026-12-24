@@ -1,18 +1,14 @@
 // A chapter as a picture, for visitors without JavaScript and for the share images.
 import { files, photoOf } from './files';
-import { bucketPath, layouts, openingWalls, pileRadius, type Box } from './layouts';
+import { bucketPath, layouts } from './layouts';
 import { hiddenColor, onBlue, onPale, chapterGround } from './palette';
-import { Pile } from './pile';
 
 const n = (value: number) => +value.toFixed(1);
 
-export function chapterSVG(scene: number, w: number, h: number, options: { background?: string; photos?: string[] } = {}): string {
-  const visible = files.flatMap((file, index) => (file.hidden ? [] : [index]));
-  const photos = new Set(visible.filter((index) => photoOf(files[index].key) >= 0));
-  const pile = new Pile(visible.map((file) => pileRadius(files[file], photos.has(file), w, h)), openingWalls(w, h), h * 2.4).settle();
-  const boxes: Box[] = files.map(() => ({ x: 0, y: 0, w: 1, h: 1, r: 0, alpha: 0, angle: 0 }));
-  visible.forEach((file, i) => (boxes[file] = pile.box(i)));
-  const scenes = layouts(files, photos, w, h, boxes);
+/** `things` are the campaign's things as data: a picture can't load others. */
+export function chapterSVG(scene: number, w: number, h: number, options: { background?: string; things?: string[] } = {}): string {
+  const photos = new Set(files.flatMap((file, index) => (!file.hidden && photoOf(file.key) >= 0 ? [index] : [])));
+  const scenes = layouts(files, photos, w, h, scene === 0 ? h * 0.16 : undefined);
   const { boxes: placed, walls, labels } = scenes[scene];
   // The last chapter is a copy, so the originals are still in the bucket they came from.
   const drawn = scene === 7 ? [...scenes[6].boxes, ...placed] : placed;
@@ -24,21 +20,15 @@ export function chapterSVG(scene: number, w: number, h: number, options: { backg
       `<path d="${bucketPath(wall)}" fill="url(#glass)"/><path d="${bucketPath(wall, wall.band / 2)}" fill="none" stroke="#fff" stroke-opacity=".36" stroke-width="${n(wall.band)}"/>` +
       `<path d="${bucketPath(wall, wall.band)}" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="${n(Math.max(1, wall.band * 0.12))}"/>`,
   );
-  const tiles = drawn.flatMap((box, place) => {
-    const index = place % files.length;
-    if (box.alpha === 0) return [];
+  // Things stand in front of tiles, in the order the layout names them.
+  const [flat, standing] = [false, true].map((thing) => drawn.flatMap((box, place) => (!!box.thing === thing && box.alpha ? [{ box, file: files[place % files.length] }] : [])));
+  standing.sort((a, b) => a.box.z! - b.box.z!);
+  const tiles = [...flat, ...standing].map(({ box, file }) => {
     const at = `x="${n(box.x - box.w / 2)}" y="${n(box.y - box.h / 2)}" width="${n(box.w)}" height="${n(box.h)}"`;
-    const turn = Math.abs(box.angle) > 0.001 ? ` transform="rotate(${n((box.angle * 180) / Math.PI)} ${n(box.x)} ${n(box.y)})"` : '';
-    const file = files[index];
-    const photo = options.photos?.[photoOf(file.key)];
-    if (photo && !file.hidden && box.w > 9 && box.h > 9) {
-      return [
-        `<clipPath id="p${index}"><rect ${at} rx="${n(box.r)}"/></clipPath><g${turn}><image href="${photo}" ${at} preserveAspectRatio="xMidYMid slice" clip-path="url(#p${index})"/></g>`,
-      ];
-    }
+    if (box.thing) return options.things ? `<image href="${options.things[photoOf(file.key)]}" ${at}/>` : '';
     return file.hidden
-      ? [`<rect ${at} rx="${n(box.r)}" fill="${hiddenColor}" fill-opacity=".15" stroke="${hiddenColor}" stroke-width="1.5" stroke-dasharray="5 4"/>`]
-      : [`<rect ${at} rx="${n(box.r)}" fill="${colors[file.kind]}"${turn}/>`];
+      ? `<rect ${at} rx="${n(box.r)}" fill="${hiddenColor}" fill-opacity=".15" stroke="${hiddenColor}" stroke-width="1.5" stroke-dasharray="5 4"/>`
+      : `<rect ${at} rx="${n(box.r)}" fill="${colors[file.kind]}"/>`;
   });
   const names = labels.map(({ x, y, title, detail, align, size, tag }) => {
     // The tag's width is a guess here: there is no canvas to measure the name with.

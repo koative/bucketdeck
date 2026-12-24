@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    paths-ignore: ['site/**']
+    paths-ignore: ['site/**', '**.md', 'docs/demo-assets/studio.py']
   pull_request:
-    paths-ignore: ['site/**']
+    paths-ignore: ['site/**', '**.md', 'docs/demo-assets/studio.py']
 
 permissions:
   contents: read
