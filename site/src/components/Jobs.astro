@@ -23,7 +23,7 @@ const jobs = [
   {
     title: 'Check a local copy against S3.',
     text: 'Compare matches files by path, size and checksum, then sends only what’s new or changed, either way. It never deletes.',
-    image: compareShot, width: 760, hue: 'amber', shift: 0, narrow: true, thing: 'scales', height: 140,
+    image: compareShot, width: 760, hue: 'amber', shift: 0, narrow: true, thing: 'scales', height: 124,
     alt: 'Compare with Local Folder: 17 files compared, filters for size differs, missing in S3, only in S3 and identical, and Update S3 and Update Mac buttons.',
   },
   {
@@ -126,7 +126,12 @@ const jobs = [
   /* Beside the thing, not over it */
   @media (min-width: 1001px) {
     .job-text p {
-      max-width: calc(100% - 130px);
+      max-width: calc(100% - 144px);
+    }
+
+    /* The scales are too wide to stand beside words. */
+    .job.amber .job-text p {
+      max-width: none;
     }
 
     .job:not(.narrow) .job-text p {
@@ -134,17 +139,23 @@ const jobs = [
     }
   }
 
+  @media (min-width: 1001px) and (max-width: 1400px) {
+    .job {
+      height: 596px;
+    }
+  }
+
   @media (max-width: 1000px) {
     .job.job {
       grid-column: 1 / -1;
       height: auto;
-      gap: 150px;
+      gap: 164px;
     }
   }
 
   @media (max-width: 734px) {
     .job.job {
-      gap: 96px;
+      gap: 116px;
       padding: 24px 20px 0;
     }
 

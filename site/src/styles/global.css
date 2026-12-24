@@ -22,6 +22,12 @@
   --light: #ffc53d;
   --light-lip: #d98a06;
 
+  /* The hues the app gives its buckets (App/Design/BucketStyle.swift). Jobs.astro puts these names together itself. */
+  --violet: #7f3fcf;
+  --teal: #067a8e;
+  --amber: #ffb61f;
+  --indigo: #4f4ad6;
+
   /* Any tighter and the letters of the display face touch. */
   --track: -0.01em;
   --display: 'Funnel Display', ui-rounded, system-ui, sans-serif;

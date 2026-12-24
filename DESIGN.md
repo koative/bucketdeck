@@ -17,6 +17,10 @@ colors:
   light-lip: "#d98a06"
   hidden: "#d8420f"
   hidden-on-deep: "#ff9466"
+  violet: "#7f3fcf"
+  teal: "#067a8e"
+  amber: "#ffb61f"
+  indigo: "#4f4ad6"
   notice: "#fff1d6"
   good: "#dcf5e6"
 typography:
@@ -93,7 +97,7 @@ components:
 
 # Design System: Bucketdeck
 
-This is the website's system, in `site/`. The apps have their own, in `App/Design/`. They share the blue and the kinds' colours, which here are on the blocks in the bucket.
+This is the website's system, in `site/`. The apps have their own, in `App/Design/`. They share the blue, the bucket hues and the kinds' colours, the last on the blocks in the bucket.
 
 ## Overview
 
@@ -117,8 +121,9 @@ Whole sections are painted, and neighbours differ. The rendered sets stand on ex
 
 - **Blue** is the brand, and the light being on. **Deep** is the same paper with the light off, and the footer.
 - **Pro violet** is one room, Pro's, and `pro-off` is that room before its light is on.
-- **Light** (amber) is Pro's button, its price and nothing else on the page. That's why Pro is found at once without shouting.
+- **Light** (amber) is Pro's button and its price; the only other amber ground is one job panel. That's why Pro is found at once without shouting.
 - **Pale and paper** are for reading.
+- **Violet, teal, amber and indigo** are the app's bucket hues, one job panel each.
 - Coral, mint, pink and the rest belong to things, not to the page.
 - **Hidden orange** means stored and billed but in no folder. It is used for nothing else. On deep it is lighter, so that it can be read.
 
