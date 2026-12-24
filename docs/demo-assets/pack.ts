@@ -17,7 +17,7 @@ const grounds = Object.fromEntries(
 
 /**
  * A set that can stand anywhere on its ground: its paper never comes out in quite one colour, so what the edges are off by
- * is taken away, all of it at the edge and nothing in the middle. The last bit fades.
+ * is taken away, all of it at the edge and nothing in the middle. Then it fades.
  */
 async function set(name: string, as: string, width: number, ground: string) {
   const { data, info } = await sharp(`${renders}/${name}.png`).resize(width).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -53,14 +53,31 @@ async function set(name: string, as: string, width: number, ground: string) {
         const corners = t * (l * left[0][c] + r * right[0][c]) + b * (l * left[h - 1][c] + r * right[h - 1][c]);
         data[at + c] = Math.min(255, Math.max(0, Math.round(data[at + c] + sides + ends - corners)));
       }
-      data[at + 3] = Math.round(255 * smooth(Math.min(x, w - 1 - x) / (h * 0.05)) * smooth(Math.min(y, h - 1 - y) / (h * 0.05)));
+      // Every column of a straight fade rounds the same way, and that shows as lines. This one has no straight parts.
+      const far = Math.min(Math.min(x, w - 1 - x) / (h * 0.15), Math.min(y, h - 1 - y) / (h * 0.08));
+      const drift = Math.sin(x / 31 + 3 * Math.sin(y / 83)) * Math.sin(y / 37 + 2 * Math.sin(x / 71));
+      data[at + 3] = Math.round(255 * smooth(far * 1.3 - 0.15 * (1 + drift)));
     }
   await sharp(data, { raw: info }).webp({ quality: 93, alphaQuality: 90, effort: 6 }).toFile(`${out}/${as}.webp`);
+}
+
+/** Specks of one or two levels. Straight steps between two near colours show as lines; under these they don't. */
+async function grain() {
+  const side = 160;
+  const data = Buffer.alloc(side * side * 4);
+  let seed = 7;
+  for (let at = 0; at < data.length; at += 4) {
+    seed = (seed * 48271) % 2147483647;
+    data.fill(seed & 1 ? 255 : 0, at, at + 3);
+    data[at + 3] = (seed >> 3) % 4;
+  }
+  await sharp(data, { raw: { width: side, height: side, channels: 4 } }).png({ compressionLevel: 9 }).toFile(`${out}/grain.png`);
 }
 
 const wanted = process.argv.slice(3);
 const on = (part: string) => !wanted.length || wanted.includes(part);
 
+if (on('bucket')) await grain();
 if (on('bucket')) for (const [name, ground] of [['lit', 'blue'], ['dark', 'deep'], ['empty', 'blue']]) await set(name, `bucket-${name}`, 2000, ground);
 if (on('bucket')) await sharp(`${renders}/alone.png`).webp({ quality: 90, alphaQuality: 92, effort: 6 }).toFile(`${out}/bucket-alone.webp`);
 if (on('pro')) {

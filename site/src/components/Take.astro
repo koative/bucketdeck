@@ -39,7 +39,7 @@ const data = { things, cells, atlas: await sheet(atlas, atlas.width, 58), turnin
         <Picture class="set empty" src={empty} alt="" loading="eager" fetchpriority="high" {...set} formats={[...set.formats]} />
         <Picture class="set lit" src={lit} alt="" loading="eager" {...set} formats={[...set.formats]} />
       </div></div>
-      <div class="words">
+      <div class="wipe"><div class="words">
         <h1 id="hero-title">The S3 browser for people who live in buckets.</h1>
         <p class="lede">
           Browse, preview, share and restore files in Amazon S3, Cloudflare R2, MinIO and other S3‑compatible storage. A
@@ -50,12 +50,12 @@ const data = { things, cells, atlas: await sheet(atlas, atlas.width, 58), turnin
           <a class="button pro" href="#pro">Pro, ${price} once</a>
         </div>
         <p class="fine">{release} · Free · Open source, except Pro · macOS 26 or later · Signed and notarized</p>
-      </div>
+      </div></div>
     </section>
 
     <section class="shot two on-deep" aria-labelledby="keys-title">
       <Picture class="set dark" src={dark} alt="" loading="eager" fetchpriority="low" {...set} formats={[...set.formats]} />
-      <div class="words">
+      <div class="wipe"><div class="words">
         <h2 id="keys-title">S3 only knows keys.</h2>
         <p class="lede">
           This bucket has {count} of them. No folders, no pictures, and nothing to say which one the client is waiting for.
@@ -63,17 +63,17 @@ const data = { things, cells, atlas: await sheet(atlas, atlas.width, 58), turnin
         <ol class="names">
           {keys.map((key) => <li data-thing={nameOf(key)}><code>{key}</code></li>)}
         </ol>
-      </div>
+      </div></div>
     </section>
 
     <section class="shot three on-blue" aria-labelledby="light-title">
-      <div class="words">
+      <div class="wipe"><div class="words">
         <h2 id="light-title">Bucketdeck turns the light on.</h2>
         <p class="lede">
           The same {count} files, in folders. Photos and videos get thumbnails, and everything else opens in Quick Look
           with the space bar, straight from the bucket.
         </p>
-      </div>
+      </div></div>
       <figure class="window">
         <div class="pane"><Shot src={gridShot} width={1360} phone={gridColumn} phoneWidth={820} phoneAt="(orientation: portrait)" alt="Bucketdeck in grid view: a design brand’s autumn campaign folder as a grid of large, colorful product shots. A picture of violet headphones is selected, and the Info panel shows its S3 URI, size, storage class, metadata and tags." /></div>
       </figure>
@@ -128,13 +128,13 @@ const data = { things, cells, atlas: await sheet(atlas, atlas.width, 58), turnin
   h1 {
     font-size: clamp(44px, min(6.1vw, 10.6svh), 100px);
     line-height: 0.95;
-    letter-spacing: -0.035em;
+    letter-spacing: var(--track);
   }
 
   h2 {
     font-size: clamp(38px, min(5.4vw, 9.4svh), 88px);
     line-height: 0.97;
-    letter-spacing: -0.03em;
+    letter-spacing: var(--track);
   }
 
   .lede {
@@ -303,7 +303,7 @@ const data = { things, cells, atlas: await sheet(atlas, atlas.width, 58), turnin
   /* The take itself */
   @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
     .take {
-      height: 680svh;
+      height: 430svh;
     }
 
     .stage {
@@ -322,14 +322,49 @@ const data = { things, cells, atlas: await sheet(atlas, atlas.width, 58), turnin
       background: none;
     }
 
-    .stage :is(.words, .light, .lens, canvas) {
+    .stage :is(.wipe, .words, .light, .lens, canvas) {
       position: absolute;
       inset: 0;
     }
 
     .stage .words {
-      z-index: 4;
       bottom: auto;
+    }
+
+    /*
+     * The edge of the light goes over the words: one line is there until the light has passed, the next one after it.
+     * The wrapper is the soft edge and moves; what's in it moves back.
+     */
+    .wipe {
+      --soft: 110px;
+      z-index: 4;
+      overflow: hidden;
+      pointer-events: none;
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--soft));
+      mask-image: linear-gradient(90deg, transparent, #000 var(--soft));
+    }
+
+    /* Room for the soft edge outside the page */
+    :is(.one, .three) .wipe {
+      right: calc(-1 * var(--soft));
+    }
+
+    :is(.one, .three) .words {
+      right: var(--soft);
+    }
+
+    .two .wipe {
+      -webkit-mask-image: linear-gradient(270deg, transparent, #000 var(--soft));
+      mask-image: linear-gradient(270deg, transparent, #000 var(--soft));
+    }
+
+    .stage::after {
+      position: absolute;
+      z-index: 1;
+      inset: 0;
+      background: url('../assets/set/grain.png') 0 0 / 160px;
+      pointer-events: none;
+      content: '';
     }
 
     .stage .set {
@@ -383,9 +418,8 @@ const data = { things, cells, atlas: await sheet(atlas, atlas.width, 58), turnin
       transform: translateY(calc(clamp(0, var(--at, 0) - 2, 14 - var(--lines)) * -100%));
     }
 
-    :is(.two, .three) .words {
-      opacity: 0;
-      pointer-events: none;
+    :is(.two, .three) .wipe {
+      visibility: hidden;
     }
 
     .stage .window {
@@ -406,6 +440,22 @@ const data = { things, cells, atlas: await sheet(atlas, atlas.width, 58), turnin
   @media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (orientation: portrait) {
     .names {
       --lines: 5;
+    }
+
+    .stage .wipe {
+      --soft: 70px;
+      right: 0;
+      -webkit-mask-image: linear-gradient(transparent, #000 var(--soft));
+      mask-image: linear-gradient(transparent, #000 var(--soft));
+    }
+
+    .stage .words {
+      right: 0;
+    }
+
+    .stage .two .wipe {
+      -webkit-mask-image: linear-gradient(0deg, transparent, #000 var(--soft));
+      mask-image: linear-gradient(0deg, transparent, #000 var(--soft));
     }
 
     /* The window goes between the heading and the text. */

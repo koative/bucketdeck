@@ -28,6 +28,8 @@
   --amber: #ffb61f;
   --indigo: #4f4ad6;
 
+  /* Any tighter and the letters of the display face touch. */
+  --track: -0.01em;
   --display: 'Funnel Display', ui-rounded, system-ui, sans-serif;
   --body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
@@ -111,7 +113,7 @@ h3 {
   font-family: var(--display);
   font-weight: 800;
   line-height: 0.98;
-  letter-spacing: -0.03em;
+  letter-spacing: var(--track);
   text-wrap: balance;
 }
 
@@ -127,7 +129,7 @@ h3 {
   font-size: clamp(25px, 2.4vw, 34px);
   font-weight: 700;
   line-height: 1.08;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--track);
 }
 
 p {
@@ -236,7 +238,7 @@ pre {
   background: var(--slope);
   color: var(--legend);
   font: 700 19px/1.1 var(--display);
-  letter-spacing: -0.012em;
+  letter-spacing: var(--track);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
@@ -335,7 +337,7 @@ pre {
   align-items: center;
   gap: 10px;
   font: 800 22px/1 var(--display);
-  letter-spacing: -0.025em;
+  letter-spacing: var(--track);
 }
 
 .brand svg {
@@ -493,13 +495,13 @@ figcaption {
 
 .price-figure {
   font: 800 28px/1 var(--display);
-  letter-spacing: -0.02em;
+  letter-spacing: var(--track);
 }
 
 .price-figure strong {
   font-size: clamp(76px, 9vw, 124px);
   font-weight: 800;
-  letter-spacing: -0.04em;
+  letter-spacing: var(--track);
 }
 
 .price-text {
@@ -559,7 +561,7 @@ figcaption {
 .evidence th {
   width: 34%;
   font: 700 20px/1.25 var(--display);
-  letter-spacing: -0.012em;
+  letter-spacing: var(--track);
 }
 
 .evidence .state {
@@ -609,7 +611,7 @@ figcaption {
 
 .tool-list strong {
   font: 700 clamp(24px, 2.7vw, 38px) / 1.08 var(--display);
-  letter-spacing: -0.02em;
+  letter-spacing: var(--track);
 }
 
 .tool-list svg {
@@ -675,7 +677,7 @@ figcaption {
 
 .facts dt {
   font: 700 23px/1.2 var(--display);
-  letter-spacing: -0.012em;
+  letter-spacing: var(--track);
 }
 
 .facts dd {
@@ -703,7 +705,7 @@ figcaption {
   gap: 24px;
   padding: 20px 0;
   font: 700 21px/1.25 var(--display);
-  letter-spacing: -0.012em;
+  letter-spacing: var(--track);
   cursor: pointer;
   list-style: none;
 }
@@ -1375,7 +1377,7 @@ pre {
 .result h2,
 .tool h2 {
   font-size: 24px;
-  letter-spacing: -0.015em;
+  letter-spacing: var(--track);
 }
 
 .result pre {
@@ -1413,7 +1415,7 @@ pre {
   border-radius: var(--round-small);
   background: var(--pale);
   font: 700 clamp(21px, 2.2vw, 28px) / 1.2 var(--display);
-  letter-spacing: -0.015em;
+  letter-spacing: var(--track);
 }
 
 .verdict.good {

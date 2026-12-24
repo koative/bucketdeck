@@ -31,7 +31,9 @@ interface Spot {
 }
 
 /** When things happen, in screens scrolled. At `swap` the picture becomes a bucket and things that can move. */
-const cue = { closing: [0.1, 0.78], keys: [0.72, 2.7], opening: [2.78, 3.42], swap: 3.36, rise: [3.42, 4.0], flight: 3.6, sink: [3.95, 4.72], done: 5.05 } as const;
+const cue = { closing: [0.04, 0.62], keys: [0.6, 1.54], opening: [1.56, 2.06], swap: 2.02, flight: 2.05, sink: [2.24, 2.64], rise: [2.22, 2.7], done: 3.12 } as const;
+/** What the light stops at: far apart, and down the list. */
+const stops = ['arches', 'chair', 'lamp-night', 'set-walk'];
 const [restSide, restColumns, turnSide, turns] = [360, 7, 240, 16];
 
 const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value));
@@ -52,9 +54,11 @@ export function direct(take: HTMLElement, { things, cells, atlas, turning, turni
   const sets = [...take.querySelectorAll<HTMLElement>('.set')];
   const words = [...take.querySelectorAll<HTMLElement>('.words')];
   const [title, more] = ['.three h2', '.three .lede'].map((selector) => find(selector));
+  const wipes = [...take.querySelectorAll<HTMLElement>('.wipe')];
   const names = [...take.querySelectorAll<HTMLElement>('.names li')];
   const list = find('.names');
   const order = names.map((name) => things.findIndex((thing) => thing.name === name.dataset.thing));
+  const visits = stops.map((stop) => names.findIndex((name) => name.dataset.thing === stop));
   /** When each thing leaves the bucket, as its place in the queue. */
   const queue = things.map((_, index) => index).sort((a, b) => (order.indexOf(a) % 3) - (order.indexOf(b) % 3) || order.indexOf(b) - order.indexOf(a));
   const turnOf = things.map((_, index) => queue.indexOf(index));
@@ -68,6 +72,8 @@ export function direct(take: HTMLElement, { things, cells, atlas, turning, turni
   let covers: HTMLElement[] = [];
   /** Where the last shot's heading ends: the window starts there and nothing flies higher. */
   let roof = 0;
+  /** How wide the edge between two lines is. */
+  let soft = 0;
   let [at, last, running, onScreen] = [-1, 0, 0, true];
   const beam = { x: 0, y: 0 };
   let pointer: Spot | undefined;
@@ -95,6 +101,7 @@ export function direct(take: HTMLElement, { things, cells, atlas, turning, turni
       const scale = Math.min(devicePixelRatio || 1, 2);
       Object.assign(canvas, { width: Math.round(width * scale), height: Math.round(height * scale) });
       paint.setTransform(scale, 0, 0, scale, 0, 0);
+      soft = parseFloat(getComputedStyle(wipes[0]).getPropertyValue('--soft'));
       const one = sets[0];
       set = { x: one.offsetLeft, y: one.offsetTop, side: one.offsetWidth };
       const free = words[1].offsetHeight + words[1].offsetTop;
@@ -102,7 +109,7 @@ export function direct(take: HTMLElement, { things, cells, atlas, turning, turni
       const scaled = portrait ? Math.min(1, (height - free - 24) / (set.side * 0.73)) : 1.05;
       // The handle starts 13.5% below the picture's top.
       lift = { scale: scaled, y: portrait ? free + (height - free - set.side * 0.72 * scaled) * 0.45 - set.side * 0.135 * scaled : set.y - set.side * 0.03 };
-      if (!beam.x) Object.assign(beam, spot(order[0], 1));
+      if (!beam.x) Object.assign(beam, spot(order[visits[0]], 1));
       place();
     }
     top = take.getBoundingClientRect().top + scrollY;
@@ -153,7 +160,7 @@ export function direct(take: HTMLElement, { things, cells, atlas, turning, turni
     running = 0;
     const elapsed = last ? Math.min(50, time - last) : 16.7;
     last = time;
-    const goal = clamp((scrollY - top) / height, 0, cue.done + 0.3);
+    const goal = clamp((scrollY - top) / height, 0, cue.done + 0.2);
     at = at < 0 ? goal : mix(at, goal, 1 - Math.exp(-elapsed / 85));
     if (Math.abs(goal - at) < 0.0004) at = goal;
     if (at > 0.02 && !spinning.src) {
@@ -172,14 +179,17 @@ export function direct(take: HTMLElement, { things, cells, atlas, turning, turni
 
   function draw(p: number, time: number, elapsed: number): boolean {
     let moving = false;
-    const shot = smooth(between(p, 0.35, 1));
+    const shot = smooth(between(p, 0.2, 0.75));
     const sinking = between(p, ...cue.sink) ** 2;
     const view = camera(shot, sinking * height);
     for (const one of sets) one.style.transform = `translate(${view.x - set.x}px,${view.y - set.y}px) scale(${view.side / set.side})`;
 
     // The light
-    const reading = between(p, cue.keys[0], cue.keys[1]) * names.length;
-    const current = pointed >= 0 ? pointed : clamp(Math.floor(reading), 0, names.length - 1);
+    const visit = clamp(Math.floor(between(p, ...cue.keys) * visits.length), 0, visits.length - 1);
+    const current = pointed >= 0 ? pointed : visits[visit];
+    /** Where the light ends on the side of the words. */
+    let edge = -Infinity;
+    const upright = height > width;
     const dark = p > cue.closing[0] && p < cue.opening[1];
     light.classList.toggle('iris', dark);
     if (dark) {
@@ -190,10 +200,11 @@ export function direct(take: HTMLElement, { things, cells, atlas, turning, turni
       moving ||= Math.hypot(beam.x - target.x, beam.y - target.y) > 0.4;
       const wide = Math.hypot(Math.max(beam.x, width - beam.x), Math.max(beam.y, height - beam.y)) / 0.56;
       const small = things[order[current]].side * view.side * 0.86;
-      const open = p < 2 ? 1 - smooth(between(p, ...cue.closing)) : smooth(between(p, ...cue.opening));
+      const open = p < cue.keys[1] ? 1 - smooth(between(p, ...cue.closing)) : smooth(between(p, ...cue.opening));
       // Even steps of a factor, not of pixels: that's how an opening light looks steady.
       const reach = small * (wide / small) ** open;
       const scale = reach / 500;
+      edge = open === 0 ? Infinity : (upright ? beam.y : beam.x) - reach * 0.74;
       light.style.transform = `translate(${beam.x - reach}px,${beam.y - reach}px) scale(${scale})`;
       Object.assign(lens.style, { width: `${width}px`, height: `${height}px`, transform: `scale(${1 / scale}) translate(${reach - beam.x}px,${reach - beam.y}px)` });
     } else if (light.style.transform) {
@@ -203,17 +214,23 @@ export function direct(take: HTMLElement, { things, cells, atlas, turning, turni
     list.style.setProperty('--at', String(current));
     names.forEach((name, index) => name.toggleAttribute('data-on', index === current && p > cue.closing[1] - 0.12));
 
-    // The words
-    const seen = [1 - between(p, 0.08, 0.36), Math.min(between(p, 0.6, 0.84), 1 - between(p, cue.opening[0] - 0.02, cue.opening[0] + 0.22)), between(p, cue.opening[1] - 0.12, cue.opening[1] + 0.14)];
-    words.forEach((block, index) => {
-      const alpha = smooth(seen[index]);
-      block.style.opacity = String(alpha);
-      const leaving = index === 0 || (index === 1 && p > 2);
-      block.style.transform = alpha === 1 ? '' : `translateY(${(1 - alpha) * (leaving ? -28 : 28)}px)`;
-      block.style.pointerEvents = alpha > 0.5 ? 'auto' : 'none';
+    // The words, handed over where the light ends
+    const span = upright ? height : width;
+    const [closing, opening] = [p <= cue.keys[0], p >= cue.opening[0]];
+    const fronts = [closing ? edge - soft * 0.4 : Infinity, closing || opening ? edge - soft : Infinity, opening ? edge - soft * 0.4 : Infinity];
+    wipes.forEach((wipe, index) => {
+      // The second shot is seen before the front, the others behind it.
+      const front = clamp(fronts[index], -soft, span);
+      const seen = index === 1 ? front > 0 : front < span;
+      const by = index === 1 ? front - span : front;
+      const axis = upright ? 'Y' : 'X';
+      wipe.style.visibility = seen ? 'visible' : 'hidden';
+      wipe.style.transform = `translate${axis}(${by}px)`;
+      words[index].style.transform = `translate${axis}(${-by}px)`;
+      words[index].style.pointerEvents = seen && (index === 1 ? front > span * 0.4 : front < span * 0.1) ? 'auto' : 'none';
     });
     // It stands where the bucket was, so it waits until that's empty and gone.
-    more.style.opacity = String(smooth(between(p, cue.done - 0.36, cue.done - 0.14)));
+    more.style.opacity = String(smooth(between(p, cue.done - 0.12, cue.done + 0.02)));
 
     // The window
     const risen = settle(between(p, ...cue.rise));
@@ -268,11 +285,11 @@ export function direct(take: HTMLElement, { things, cells, atlas, turning, turni
   }
 
   function fly(p: number, view: { x: number; y: number; side: number }) {
-    // They land column by column, the last one when the bucket no longer stands in front of it.
+    // All of them are out before the bucket goes, and it is gone before the first one lands.
     for (const [index, thing] of things.entries()) {
       const { x, y, size, cell } = landing[index];
-      const start = cue.flight + turnOf[index] * 0.062;
-      const t = between(p, start, start + 0.5);
+      const start = cue.flight + turnOf[index] * 0.024;
+      const t = between(p, start, start + 0.74);
       const u = smooth(t);
       const from = { x: view.x + (thing.x + thing.side / 2) * view.side, y: view.y + (thing.y + thing.side / 2) * view.side, size: thing.side * view.side };
       const wide = mix(from.size, size * 1.05, u);
@@ -321,7 +338,7 @@ export function direct(take: HTMLElement, { things, cells, atlas, turning, turni
   // Tab reaches links that have scrolled out of the light: bring their shot back.
   words.forEach((block, index) =>
     block.addEventListener('focusin', () => {
-      if (Number(block.style.opacity || 1) < 0.5) scrollTo({ top: top + [0, 1.2, cue.done][index] * height });
+      if (block.style.pointerEvents === 'none') scrollTo({ top: top + [0, 1.1, cue.done][index] * height });
     }),
   );
 }
