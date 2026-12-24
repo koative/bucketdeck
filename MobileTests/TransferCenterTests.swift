@@ -132,14 +132,16 @@ struct TransferCenterTests {
       while let next = top?.presentedViewController { top = next }
       return top as? UIAlertController
     }
+    var stopping: Task<Void, any Error>?
     let job = try await finish(transfers) {
       transfers.upload([file], into: try! samples.target("t/"))
-      Task {
+      stopping = Task {
         try await waitUntil { question != nil }
         #expect(question?.title == "“a.txt” already exists")
         transfers.cancel(transfers.jobs[0].id)
       }
     }
+    try await stopping?.value
     #expect(job.state == .cancelled && job.done == 0)
     #expect(try await samples.text("t/a.txt") == "original")
     try await waitUntil { question == nil }

@@ -32,7 +32,8 @@ struct FolderModelTests {
     folder.startTimeTravel()
     try await waitUntil { folder.history?.isRunning == false }
     #expect(!folder.allowsChanges)
-    folder.moment = try #require(folder.moments.first)
+    let first: Date = try #require(folder.moments.first)
+    folder.moment = first
     let past = folder.rows(sort: .name).files
     #expect(past.map(\.name) == ["a.txt"])
     #expect(past.first?.object?.size == 3 && past.first?.versionID != nil)
