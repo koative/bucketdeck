@@ -87,10 +87,11 @@ export function direct(take: HTMLElement, { things, cells, atlas, turning, turni
       running = requestAnimationFrame(tick);
     }
   };
-  const [resting, spinning] = [new Image(), new Image()];
-  resting.onload = wake;
-  resting.src = atlas;
-  const ready = (image: HTMLImageElement) => image.complete && image.naturalWidth > 0;
+  // Bitmaps, not images: an image this size is decoded when it is first drawn, which stops the scroll for a moment.
+  const sheet = async (address: string) => createImageBitmap(await (await fetch(address)).blob());
+  let [resting, spinning]: (ImageBitmap | undefined)[] = [];
+  let asked = false;
+  sheet(atlas).then((bitmap) => ((resting = bitmap), wake()), () => ((arrived = true), wake()));
 
   function measure() {
     const box = stage.getBoundingClientRect();
@@ -135,7 +136,7 @@ export function direct(take: HTMLElement, { things, cells, atlas, turning, turni
       const y = rows[row] ?? rows[0] + step * row;
       const spot = { x: box.x + (columns[column] + w / 2) * box.w, y: box.y + (y + h / 2) * box.h, size: h * box.h };
       // Without the sheet of turning things nothing flies, and the thumbnails are just there.
-      if (row >= rows.length || !ready(spinning)) return spot;
+      if (row >= rows.length || !spinning) return spot;
       const cell = Object.assign(document.createElement('i'), { className: 'cell' });
       cell.style.cssText = `left:${columns[column] * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%`;
       pane.append(cell);
@@ -163,9 +164,9 @@ export function direct(take: HTMLElement, { things, cells, atlas, turning, turni
     const goal = clamp((scrollY - top) / height, 0, cue.done + 0.2);
     at = at < 0 ? goal : mix(at, goal, 1 - Math.exp(-elapsed / 85));
     if (Math.abs(goal - at) < 0.0004) at = goal;
-    if (at > 0.02 && !spinning.src) {
-      spinning.onload = () => (place(), wake());
-      spinning.src = height > width ? turningSmall : turning;
+    if (at > 0.02 && !asked) {
+      asked = true;
+      sheet(height > width ? turningSmall : turning).then((bitmap) => ((spinning = bitmap), place(), wake()), () => {});
       frame.style.display = 'block';
       const image = frame.querySelector('img')!;
       image.loading = 'eager';
@@ -179,7 +180,8 @@ export function direct(take: HTMLElement, { things, cells, atlas, turning, turni
 
   function draw(p: number, time: number, elapsed: number): boolean {
     let moving = false;
-    const shot = smooth(between(p, 0.2, 0.75));
+    // Upright, the bucket stands under the words: it waits until the dark has reached them.
+    const shot = smooth(height > width ? between(p, 0.4, 0.8) : between(p, 0.2, 0.75));
     const sinking = between(p, ...cue.sink) ** 2;
     const view = camera(shot, sinking * height);
     for (const one of sets) one.style.transform = `translate(${view.x - set.x}px,${view.y - set.y}px) scale(${view.side / set.side})`;
@@ -217,12 +219,15 @@ export function direct(take: HTMLElement, { things, cells, atlas, turning, turni
     // The words, handed over where the light ends
     const span = upright ? height : width;
     const [closing, opening] = [p <= cue.keys[0], p >= cue.opening[0]];
-    const fronts = [closing ? edge - soft * 0.4 : Infinity, closing || opening ? edge - soft : Infinity, opening ? edge - soft * 0.4 : Infinity];
+    // The light rises with the bucket, and must not bring the first words back.
+    const rest = upright ? span * between(p, 0.38, 0.5) : 0;
+    const fronts = [closing ? edge - soft * 0.4 + rest : Infinity, closing || opening ? edge - soft : Infinity, opening ? edge - soft * 0.4 : Infinity];
     wipes.forEach((wipe, index) => {
       // The second shot is seen before the front, the others behind it.
       const front = clamp(fronts[index], -soft, span);
       const seen = index === 1 ? front > 0 : front < span;
-      const by = index === 1 ? front - span : front;
+      // Whole pixels: Safari leaves a bright line where a mask starts between two.
+      const by = Math.round(index === 1 ? front - span : front);
       const axis = upright ? 'Y' : 'X';
       wipe.style.visibility = seen ? 'visible' : 'hidden';
       wipe.style.transform = `translate${axis}(${by}px)`;
@@ -238,7 +243,7 @@ export function direct(take: HTMLElement, { things, cells, atlas, turning, turni
 
     // The things
     paint.clearRect(0, 0, width, height);
-    const loose = p > cue.swap && ready(spinning) && landing.length > 0;
+    const loose = p > cue.swap && !!resting && !!spinning && landing.length > 0;
     if (!arrived) moving = fall(view, time) || moving;
     // The paper behind the bucket fades last, so the change from one picture to the other can't be seen.
     lens.style.setProperty('--paper', loose ? String(1 - between(p, cue.swap, cue.swap + 0.1)) : '1');
@@ -250,22 +255,22 @@ export function direct(take: HTMLElement, { things, cells, atlas, turning, turni
 
   const stamp = (thing: Thing, turn: number, x: number, y: number, size: number, alpha = 1, lean = 0, squash = 0) => {
     const turned = turn && thing.row >= 0;
-    const [sheet, cell, column, row] = turned
-      ? [spinning, turnSide, turn, thing.row]
-      : [resting, restSide, thing.rest % restColumns, Math.floor(thing.rest / restColumns)];
-    const ratio = sheet.naturalWidth / (turned ? turnSide * turns : restSide * restColumns);
+    const [picture, cell, column, row] = turned
+      ? [spinning!, turnSide, turn, thing.row]
+      : [resting!, restSide, thing.rest % restColumns, Math.floor(thing.rest / restColumns)];
+    const ratio = picture.width / (turned ? turnSide * turns : restSide * restColumns);
     paint.globalAlpha = alpha;
     paint.save();
     paint.translate(x, y);
     paint.rotate(lean);
     paint.scale(1 + squash * 0.5, 1 - squash);
-    paint.drawImage(sheet, column * cell * ratio, row * cell * ratio, cell * ratio, cell * ratio, -size / 2, -size / 2, size, size);
+    paint.drawImage(picture, column * cell * ratio, row * cell * ratio, cell * ratio, cell * ratio, -size / 2, -size / 2, size, size);
     paint.restore();
   };
 
   /** The first thing the page does: everything drops into the bucket, back row first. */
   function fall(view: { x: number; y: number; side: number }, time: number): boolean {
-    if (!ready(resting)) return false;
+    if (!resting) return false;
     begun ||= time + 120;
     let falling = false;
     for (const [index, thing] of things.entries()) {

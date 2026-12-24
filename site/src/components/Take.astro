@@ -482,6 +482,8 @@ const data = { things, cells, atlas: await sheet(atlas, atlas.width, 58), turnin
     bottom: auto;
     width: 1000px;
     height: 1000px;
+    /* Safari draws the straight edges of a masked box as thin lines. */
+    border-radius: 50%;
     transform-origin: 0 0;
     -webkit-mask-image: radial-gradient(closest-side, #000 58%, rgb(0 0 0 / 0.72) 72%, rgb(0 0 0 / 0.24) 87%, transparent);
     mask-image: radial-gradient(closest-side, #000 58%, rgb(0 0 0 / 0.72) 72%, rgb(0 0 0 / 0.24) 87%, transparent);
