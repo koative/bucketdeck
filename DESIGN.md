@@ -1,6 +1,6 @@
 ---
 name: Bucketdeck
-description: The bucket you can see into. One real sample bucket, 356 tiles, rearranged by scrolling.
+description: The light is the app. One rendered set, one bucket, one take; scrolling moves the light.
 colors:
   blue: "#1160ea"
   blue-press: "#0c4fc7"
@@ -11,6 +11,10 @@ colors:
   ink-2: "#465780"
   on-blue-2: "#ecf2ff"
   line: "rgb(10 29 72 / 0.16)"
+  pro: "#640bae"
+  pro-off: "#3e0278"
+  light: "#ffc53d"
+  light-lip: "#d98a06"
   hidden: "#d8420f"
   violet: "#7f3fcf"
   teal: "#067a8e"
@@ -33,16 +37,16 @@ colors:
 typography:
   display:
     fontFamily: "'Funnel Display', ui-rounded, system-ui, sans-serif"
-    fontSize: "clamp(44px, 6.4vw, 92px)"
+    fontSize: "clamp(44px, min(6.1vw, 10.6svh), 100px)"
     fontWeight: 800
-    lineHeight: 1
-    letterSpacing: "-0.025em"
+    lineHeight: 0.95
+    letterSpacing: "-0.035em"
   headline:
     fontFamily: "'Funnel Display', ui-rounded, system-ui, sans-serif"
-    fontSize: "clamp(36px, 5vw, 72px)"
+    fontSize: "clamp(42px, 6.6vw, 104px)"
     fontWeight: 800
-    lineHeight: 1
-    letterSpacing: "-0.025em"
+    lineHeight: 0.96
+    letterSpacing: "-0.03em"
   title:
     fontFamily: "'Funnel Display', ui-rounded, system-ui, sans-serif"
     fontSize: "clamp(25px, 2.4vw, 34px)"
@@ -75,10 +79,9 @@ typography:
     fontSize: "14px"
     lineHeight: 1.6
 rounded:
-  bucket: "10px 10px 44px 44px"
-  bucket-small: "7px 7px 22px 22px"
-  button: "8px 8px 28px 28px"
-  code: "8px 8px 24px 24px"
+  panel: "26px"
+  key: "14px"
+  key-small: "12px"
 spacing:
   gutter: "clamp(18px, 4vw, 32px)"
   measure: "1360px"
@@ -88,24 +91,18 @@ components:
     backgroundColor: "{colors.blue}"
     textColor: "{colors.paper}"
     typography: "{typography.button}"
-    rounded: "{rounded.button}"
-    padding: "6px 28px 9px"
-    height: "56px"
-  button-hover:
-    backgroundColor: "{colors.blue-press}"
-  button-on-blue:
+    rounded: "{rounded.key}"
+    padding: "4px 26px 11px"
+    height: "60px"
+  button-on-ground:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.blue-press}"
-  job:
-    textColor: "{colors.paper}"
-    rounded: "{rounded.bucket}"
-    padding: "40px 40px 0"
-  tool:
-    backgroundColor: "{colors.paper}"
-    rounded: "{rounded.bucket}"
+  button-pro:
+    backgroundColor: "{colors.light}"
+    textColor: "{colors.ink}"
   notice:
     backgroundColor: "{colors.notice}"
-    rounded: "{rounded.bucket-small}"
+    rounded: "{rounded.key}"
     padding: "16px 20px"
 ---
 
@@ -113,72 +110,86 @@ components:
 
 This is the website's system, in `site/`. The apps have their own, in `App/Design/`. They share the blue, the bucket hues and the kinds' colours.
 
+**Where it stands:** the opening, Pro, the keys, the header and the buttons follow this document. The other home sections, the inner pages and the share cards still have the layout of the design before it ("The bucket you can see into") and are next.
+
 ## Overview
 
-**Creative North Star: "The bucket you can see into"**
+**Creative North Star: "The light is the app"**
 
-S3 shows a list of keys. Bucketdeck shows what they are. The site makes that point with one object: the sample bucket that comes with the app, drawn as 356 tiles on a canvas that stays put while the page scrolls. The same tiles are a pile in a glass bucket, a wall of keys, seven folders, photos, a map by size, the map plus what no folder shows, and a copy in another provider's bucket. Then real app windows prove it.
+S3 keeps your files in the dark: it knows their keys and nothing else. Bucketdeck turns the light on. The site is one product shoot of that sentence. A glass bucket stands on blue paper with everything in the app's sample bucket inside. The light closes until only keys can be read, goes from thing to thing, and opens again; then the things leave the bucket and land in their own thumbnails, in a real app window.
 
-Every tile is a real entry of `App/Demo/DemoRepository.swift`, and every number is added up from them. If the sample changes, the page changes.
+- **Thesis:** you can't work with what you can't see.
+- **World:** a tabletop set. Matte and glossy toys, coloured paper, one warm key light, real shadows. Rendered in Blender by us, in one material language.
+- **Story:** light on, light off, light on in the app; then what the free app does, Pro, the keys, the proof, the way out.
+- **First viewport:** the headline on the left, the bucket at almost full height on the right, Download and Pro under the words. The things drop in once.
+- **Form:** one set, one camera, one take (`seed:15d59eb2ade60d66`).
 
-The previous world, "The Straight Mac Page" (white, grey bands, system type, blue pills), is an anti-reference. So are the dark developer-tool page and an imitation of apple.com.
+The bucket holds the sample's 356 files: 14 campaign things and 342 blocks, coloured by kind. If the sample changes, render it again.
+
+Anti-references: a dark developer-tool page, an imitation of apple.com, flat tiles next to rendered things, and a heading with a list under it, section after section.
 
 ## Colors
 
-Whole sections are painted. A ground is **blue**, **deep**, **pale** or **paper**, and neighbours differ.
+Whole sections are painted, and neighbours differ. The rendered sets stand on exactly these colours: `docs/demo-assets/pack.ts` reads them from the stylesheet and takes the paper there.
 
-- **Blue** is the brand and the first thing anyone sees. It is also the only button colour, apart from Pro in the lid. On blue and deep grounds the button turns white.
-- **Deep** is for the wall of keys, Pro on the home page, promises, the footer and code.
-- **Violet, teal and indigo** come from the app's bucket hues, and **amber** from its pictures. One job panel each, never as text on white. Violet is also Pro’s colour, in the app and in the lid. Amber carries ink, the others white.
-- **Tiles** are coloured by kind, with coral, violet and amber taken from the app icon's cards, and teal archives and blue documents as in Storage Overview. There are two sets, because the pale one disappears on blue. Both are in `site/src/story/palette.ts`.
+- **Blue** is the brand, and the light being on. **Deep** is the same paper with the light off, and the footer.
+- **Pro violet** is one room, Pro's, and `pro-off` is that room before its light is on.
+- **Light** (amber) is Pro's button, its price and nothing else on the page. That's why Pro is found at once without shouting.
+- **Pale and paper** are for reading.
+- **Violet, teal, amber and indigo** are the app's bucket hues, one job panel each.
+- Coral, mint, pink and the rest belong to things, not to the page.
 - **Hidden orange** means stored and billed but in no folder. It is used for nothing else.
 
-Text on a blue or deep ground is white or `on-blue-2`, never a translucent white: contrast stays at 4.5:1 or more.
+Text on a coloured ground is white or a named tint, never a translucent white: contrast stays at 4.5:1 or more.
 
 ## Typography
 
-**Funnel Display**, self-hosted, at 800 for headings and 700 for buttons, labels and questions. Its cut joints hold up at 92 px and still read at 16. Body text is the system face, so the site's paragraphs look like the app's. Monospace is for keys, addresses and code, and for nothing decorative.
+**Funnel Display**, self-hosted, at 800 for headings, 700 for buttons and 600 for labels. It is set big and tight: up to 104 px, line height 0.96, tracking never below -0.04em. Body text is the system face, so the site's paragraphs look like the app's. Monospace is for keys, addresses and code.
 
-Headings are sentences with a full stop and balanced lines. Nothing sits above a heading: no kicker, no number.
+Headings are sentences with a full stop. Nothing sits above a heading: no kicker, no number.
 
 ## Layout
 
-One measure of 1360 px, gutters of 18 to 32 px, sections 80 to 150 px apart. Text starts at the left edge of the measure; only the opening and the close are centred.
+One measure of 1360 px, gutters of 18 to 32 px, sections 80 to 160 px apart. Text starts at the left edge; only Pro's price and the close are centred.
 
-- **Story:** `.stage` is sticky inside `.stage-track`. Chapters are 200vh with sticky words on the left and the tiles on the right. On phones the words go on top. Wherever words cross tiles on their way in or out, the tiles fade under them (`fadeUnderWords`), so text always stands on its chapter's plain ground.
-- **Proof:** a window stands half on the story's ground and half on the next one.
-- **Jobs:** a 12-column grid of 7 and 5, each window cut off by its panel.
-- **Tools:** the panel overlaps the blue head. The explanation follows, with questions beside it.
+- **Take** (`Take.astro`, `story/take.ts`): a sticky stage, 680svh long. On a wide screen words are left and the bucket right; upright, words are on top. Text never stands on a thing: words leave before things arrive, and nothing flies higher than the last heading.
+- **Pro** (`Pro.astro`): the price is the lamp. Under it four real windows in two uneven columns, each a shelf with one thing standing on its top edge.
+- **Keys** (`Keys.astro`): keycaps in rows as wide as real ones.
 
-Breakpoints: 1000 px stacks the columns, 734 px is the phone layout, 1100 px brings the bucket into page heads.
+Breakpoints: 900 px puts Pro in one column, 734 px is the phone layout. The take goes by orientation, not by width.
 
 ## Elevation & Depth
 
-Flat. Tiles, panels and buttons have no shadows. Two things do: app windows, which stand on the page (`drop-shadow` in deep blue), and the header, which hangs over it. Glass belongs to the story's buckets and the bucket at the close, not to panels.
+Things have weight. They stand on something, they cast a shadow there, and they land when they arrive. App windows have a soft shadow in the ground's colour. Panels are flat.
 
 ## Shapes
 
-Flat on top and round below, like the bucket in the icon. Buttons, panels, code, inputs, notices, the header and the FAQ markers all have small radii at the top and large ones at the bottom. A pill or an evenly rounded card is a mistake here.
+Even corners: 26 px for panels, 14 px for controls. The bucket shape belongs to the bucket.
 
 ## Components
 
-- **Lid:** the white header hanging from the top edge, with the flat mark. Pro stands last, next to the download, as a small violet bucket with two of the icon’s cards looking out. They rise when it is pointed at, focused or the current page.
-- **Button:** a small bucket. `.small` for Copy, `.quiet` for the second choice. Other links are underlined text.
-- **Job:** a hue, a title, two sentences and a real window.
+- **Header:** a strip in the colour of the section under it, clear over the take. Pro is an amber key next to Download on every screen. `plain`, for /privacy/ and /support/, has the brand and nothing else: App Review requires it.
+- **Button:** a key. A top, a slope under it, and it goes down 2 px when pointed at and all the way when pressed. White on coloured grounds, amber for Pro. `.small` in the header and for Copy, `.quiet` for the second choice. Other links are underlined text.
+- **Shot:** a real window, never redrawn.
 - **Tool:** labelled inputs on white, a result that updates as you type, code blocks with Copy. Problems are written under the field they belong to.
-- **FAQ:** native `details`. The marker is a bucket that turns over when the answer is out.
-- **Close:** the app icon at the size of the page. Three photo cards rise from a bucket that holds the download.
-- **Share cards:** drawn at build time from the same tiles (`site/src/story/card.ts`).
+- **FAQ:** native `details`.
+- **Share cards:** drawn at build time (`site/src/story/card.ts`).
 
-**Motion.** Scrolling moves the tiles; that is the one authored moment. Its clock runs at 60 steps a second on every display, and the canvas sleeps when nothing changes. With reduced motion the tiles jump to each chapter's arrangement. Without scripts each chapter has a drawn picture. The cards at the close rise with a scroll-driven CSS animation, or simply stand there.
+## Motion
+
+- One take for the opening. Scrolling is the only clock; it follows with a short lag and stops when the page does.
+- Gravity: down with acceleration, one small bounce, still. Nothing floats in, and sections don't fade in.
+- A thing moves the way it would: coins drop, the van brakes, the clock rings, a lamp catches on the second try. Once, and again when it is pointed at.
+- Transform and opacity only, and one canvas for what flies. It sleeps when nothing changes.
+- With reduced motion, or without scripts, the take is three still shots and Pro's light is on. Nothing is missing.
 
 ## Do's and Don'ts
 
-- Do take every number and name in the story from the sample bucket.
+- Do render a new thing in `docs/demo-assets/studio.py` when a page needs a picture. Never draw one in another style.
 - Do show the app only in real screenshots.
 - Do say which services were tested and which weren't, next to their name.
 - Do give a new page a share card and a line in `site/src/data/pages.ts`; the build fails without it.
+- Do render the price again when `site/src/data/pro.ts` changes; the build fails without it.
 - Don't add kickers, section numbers, gradient text, or rows of same-size icon cards.
-- Don't use the hidden orange, or a tile colour, as decoration.
-- Don't put text over tiles.
-- Don't add a second display face or a second illustration idea. If a page needs a picture, use the bucket.
+- Don't use amber for anything that isn't Pro or a light.
+- Don't put text over things, or things over text.

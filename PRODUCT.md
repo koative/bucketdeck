@@ -44,7 +44,7 @@ Download `Bucketdeck-macOS.dmg` from `https://github.com/koative/bucketdeck/rele
 
 Name: Bucketdeck, published by Koative (github.com/koative). App icon: a blue glass bucket with three cards in it (coral, violet, amber), authored in Icon Composer as `App/AppIcon.icon`; macOS renderings for the web and a flat mark live in `brand/`. Website copy in English, matching the app and README. [Language inferred from the repository.]
 
-Website direction (2026-12-23, after the owner asked for a full redesign): "The bucket you can see into". The sample bucket's real files are tiles that scrolling rearranges, followed by real app windows. It replaces the plain Mac app page of October 2026. The system is in `DESIGN.md`. The site also carries free S3 tools and a page for each provider, which bring in search traffic and must be useful without the app.
+Website direction (2026-12-24, after the owner asked for a full UI redesign): "The light is the app". One rendered set: a glass bucket with the sample bucket's real files in it. Scrolling turns the light off, then on, and the things land in a real app window. It replaces the tile story of 2026-12-23. The system is in `DESIGN.md`. The site also carries free S3 tools and a page for each provider, which bring in search traffic and must be useful without the app.
 
 ## Evidence on Hand
 
@@ -54,7 +54,7 @@ Website direction (2026-12-23, after the owner asked for a full redesign): "The 
 
 ## Product Principles
 
-- Show the real app at work; every visual of the product on the website is a genuine screenshot. Illustrations may only draw the sample bucket's real files: the story's tiles, and the share cards made from them at build time.
+- Show the real app at work; every visual of the product on the website is a genuine screenshot. Illustrations are our own renders of the sample bucket's real files, and of plain objects that stand for a feature, such as a key or a van. They never show the app's interface.
 - Claims stay inside the documented evidence, especially provider compatibility.
 - Safety is a default, not a feature toggle hunt: read-only until the user allows changes.
 - Native first: behave like a Mac app, not a web console in a window.
