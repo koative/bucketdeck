@@ -82,12 +82,29 @@ if (on('bucket')) for (const [name, ground] of [['lit', 'blue'], ['dark', 'deep'
 if (on('bucket')) await sharp(`${renders}/alone.png`).webp({ quality: 90, alphaQuality: 92, effort: 6 }).toFile(`${out}/bucket-alone.webp`);
 if (on('pro')) {
   const price = readFileSync(`${site}/src/data/pro.ts`, 'utf8').match(/price = (\d+)/)![1];
-  for (const light of ['on', 'off']) await set(`pro-${light}`, `price-${price}-${light}`, 2400, light === 'on' ? 'pro' : 'pro-off');
+  for (const light of ['on', 'off']) await set(`pro-${light}`, `price-${price}-${light}`, 2000, light === 'on' ? 'pro' : 'pro-off');
 }
 
-if (on('objects'))
-  for (const name of ['coins', 'chain', 'van', 'clock'])
-    await sharp(`${renders}/objects/${name}.png`).trim({ threshold: 2 }).webp({ quality: 90, alphaQuality: 92 }).toFile(`${out}/${name}.webp`);
+/** Cuts cut-outs to what's in them, all of them to the same frame, so that layers of one thing stay in register. */
+async function trim(files: string[], width?: number) {
+  const boxes = await Promise.all(files.map(async (file) => {
+    const { info } = await sharp(`${renders}/${file}.png`).trim({ threshold: 2 }).toBuffer({ resolveWithObject: true });
+    return { left: -info.trimOffsetLeft!, top: -info.trimOffsetTop!, right: info.width - info.trimOffsetLeft!, bottom: info.height - info.trimOffsetTop! };
+  }));
+  const [left, top] = [Math.min(...boxes.map((box) => box.left)), Math.min(...boxes.map((box) => box.top))];
+  const frame = { left, top, width: Math.max(...boxes.map((box) => box.right)) - left, height: Math.max(...boxes.map((box) => box.bottom)) - top };
+  for (const file of files)
+    await sharp(`${renders}/${file}.png`).extract(frame).resize(width).webp({ quality: 90, alphaQuality: 92, effort: 6 }).toFile(`${out}/${file.split('/').at(-1)}.webp`);
+}
+
+if (on('props')) {
+  const props = readdirSync(`${renders}/props`).filter((file) => file.endsWith('.png')).map((file) => `props/${file.slice(0, -4)}`);
+  const layers = ['props/lock', 'props/shackle'];
+  for (const prop of props.filter((prop) => !layers.includes(prop))) await trim([prop]);
+  await trim(layers);
+}
+if (on('cost')) await trim(['cost-lid', 'cost-box']);
+if (on('tipped')) await trim(['tipped'], 1500);
 
 if (on('keys'))
   for (const file of readdirSync(`${renders}/keys`)) {

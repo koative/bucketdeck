@@ -1,9 +1,6 @@
 """Renders the sample bucket's pictures: product shots of a design brand that doesn't exist.
 
     blender -b -P studio.py -- <output-folder> [scene ...] [--draft]
-    blender -b -P studio.py -- <output-folder> [object ...] --objects [--draft]
-
-With --objects it renders what the pictures show, one thing at a time and without a background, for the website.
 """
 import math
 import os
@@ -15,7 +12,7 @@ import bpy
 from mathutils import Vector
 
 args = sys.argv[sys.argv.index("--") + 1 :]
-draft, cut_out = "--draft" in args, "--objects" in args
+draft = "--draft" in args
 out, *wanted = [a for a in args if not a.startswith("--")]
 
 COBALT, NAVY, SKY = "#1f4fe0", "#0b1a5c", "#7fb0ff"
@@ -51,6 +48,20 @@ def gloss(color):
 
 def glass(color, rough=0.02):
     return paint(color, rough, Transmission_Weight=1.0, IOR=1.3)
+
+
+def clear(color="#eaf2ff"):
+    """Glass that lets the light through to what's in it: Cycles would shade it black without caustics."""
+    m = paint(color, 0.0, Transmission_Weight=1.0, IOR=1.42)
+    t = m.node_tree
+    end, body = t.nodes["Material Output"], t.nodes["Principled BSDF"]
+    way, through, mix = (t.nodes.new(k) for k in ("ShaderNodeLightPath", "ShaderNodeBsdfTransparent", "ShaderNodeMixShader"))
+    through.inputs[0].default_value = linear("#f2f7ff")
+    t.links.new(way.outputs["Is Shadow Ray"], mix.inputs[0])
+    t.links.new(body.outputs[0], mix.inputs[1])
+    t.links.new(through.outputs[0], mix.inputs[2])
+    t.links.new(mix.outputs[0], end.inputs[0])
+    return m
 
 
 def metal(color="#d8d8dc", rough=0.22):
@@ -771,150 +782,6 @@ def two_vases():
     turned([(0, 0), (0.42, 0), (0.55, 0.26), (0.36, 0.62), (0.58, 1.08), (0.36, 1.5), (0.52, 1.9), (0.42, 2.1)], (0.62, -0.35, 0), gloss(CORAL), 0.05)
 
 
-def padlock():
-    box((2.3, 0.95, 1.9), (0, 0, 0), gloss(VIOLET), 0.36, segments=12)
-    tube([(-0.72, 0, 1.6), (-0.72, 0, 2.3), (-0.5, 0, 2.86), (0, 0, 3.08), (0.5, 0, 2.86), (0.72, 0, 2.3), (0.72, 0, 1.6)], 0.2, metal("#e6e6ee", 0.16))
-    front = drum(0.46, 0.1, (0, 0, 0), gloss(SUN), 0.04, (90, 0, 0))
-    front.location = (0, -0.49, 0.98)
-    hole = drum(0.13, 0.12, (0, 0, 0), paint(PLUM), 0.0, (90, 0, 0))
-    hole.location = (0, -0.5, 1.07)
-    box((0.12, 0.12, 0.3), (0, -0.5, 0.74), paint(PLUM), 0.0)
-
-
-def key(wide, at, color, legend, ink, turn=0):
-    """A keycap: narrower at the top, its legend standing out a little."""
-    o = box((wide, 1, 0.62), (0, 0, 0), gloss(color), 0)
-    for v in o.data.vertices:
-        if v.co.z > 0:
-            v.co.x, v.co.y = v.co.x - math.copysign(0.11, v.co.x), v.co.y - math.copysign(0.11, v.co.y)
-    o.modifiers.clear()
-    edge = o.modifiers.new("edge", "BEVEL")
-    edge.width, edge.segments = 0.13, 10
-    hub = bpy.data.objects.new("key", None)
-    bpy.context.collection.objects.link(hub)
-    parts = [o]
-    if legend == "command":
-        line, half, r, low = paint(ink, 0.5), 0.074, 0.06, -0.045
-        for x in (-half, half):
-            for y in (-half, half):
-                parts.append(ring(r, 0.021, (x + math.copysign(r, x), low + y + math.copysign(r, y), 0.63), line))
-            parts.append(tube([(x, low - half - r, 0.63), (x, low + half + r, 0.63)], 0.021, line))
-        for y in (-half, half):
-            parts.append(tube([(-half - r, low + y, 0.63), (half + r, low + y, 0.63)], 0.021, line))
-    elif legend == "option":
-        for stroke in ([(-0.24, 0.13, 0.63), (-0.1, 0.13, 0.63), (0.09, -0.14, 0.63), (0.24, -0.14, 0.63)], [(0.06, 0.13, 0.63), (0.24, 0.13, 0.63)]):
-            for a, b in zip(stroke, stroke[1:]):
-                parts.append(tube([a, b], 0.03, paint(ink, 0.5)))
-    elif legend == "up":
-        for a, b in (((0, -0.21), (0, 0.11)), ((0, 0.11), (-0.13, -0.02)), ((0, 0.11), (0.13, -0.02))):
-            parts.append(tube([(*a, 0.63), (*b, 0.63)], 0.032, paint(ink, 0.5)))
-    elif legend:
-        words = bpy.data.curves.new("legend", "FONT")
-        words.body, words.size, words.extrude, words.align_x, words.align_y = legend, 0.56 if len(legend) == 1 else 0.38, 0.006, "CENTER", "CENTER"
-        words.font = bpy.data.fonts.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../site/src/assets/fonts/funnel-display-800.ttf"))
-        parts.append(add(words, paint(ink, 0.5), (0, 0, 0.625)))
-    for part in parts:
-        part.parent = hub
-    hub.location, hub.rotation_euler = at, (0, 0, math.radians(turn))
-
-
-def coins():
-    """Three piles, each higher than the last."""
-    for x, y, count, color in ((-0.95, 0.1, 3, SUN), (0.05, -0.25, 6, AMBER), (1.05, 0.1, 10, SUN)):
-        for k in range(count):
-            slip = 0.035 * math.sin(k * 2.4 + x)
-            drum(0.5, 0.17, (x + slip, y - slip, k * 0.18), gloss(color), 0.035)
-        drum(0.34, 0.03, (x + slip, y - slip, count * 0.18 - 0.02), paint(CORAL if count == 10 else color, 0.35), 0.012)
-
-
-def chain():
-    """Two links through each other."""
-    for color, at, turn in ((CORAL, (-0.62, 0, 0.98), (90, 24, 0)), (PINK, (0.66, 0, 0.9), (62, -20, 0))):
-        long, r = 0.42, 0.58
-        loop = [(long * s + r * math.cos(a), r * math.sin(a), 0) for s, first in ((1, -90), (-1, 90)) for a in (math.radians(first + 15 * k) for k in range(13))]
-        o = tube(loop, 0.24, gloss(color), at, turn)
-        o.data.splines[0].use_cyclic_u = True
-
-
-def van():
-    """A small removal van, on its way to the right."""
-    box((2.35, 1.35, 1.5), (-0.5, 0, 0.34), gloss(WHITE), 0.16)
-    box((1.05, 1.3, 1.02), (1.14, 0, 0.34), gloss(CORAL), 0.2)
-    box((0.62, 1.12, 0.46), (1.4, 0, 0.8), paint("#1b2350", 0.08), 0.1)
-    box((2.36, 1.37, 0.26), (-0.5, 0, 0.62), gloss(CORAL), 0.02)
-    for x in (-1.05, 1.02):
-        for y in (-0.6, 0.6):
-            for r, w, m in ((0.38, 0.26, paint(INK, 0.6)), (0.2, 0.3, gloss(SUN))):
-                o = drum(r, w, (0, 0, 0), m, 0.05, (90, 0, 0))
-                o.location = (x, y, 0.38)
-    for y in (-0.42, 0.42):
-        o = drum(0.11, 0.06, (0, 0, 0), glow(SUN, 1.5), 0.02, (0, 90, 0))
-        o.location = (1.67, y, 0.62)
-
-
-def clock():
-    """An alarm clock with two bells."""
-    face = (90, 0, 0)
-
-    def disc(r, w, x, y, z, m, bevel=0.03):
-        o = drum(r, w, (0, 0, 0), m, bevel, face)
-        o.location = (x, y, z)
-
-    disc(1.0, 0.62, 0, 0, 1.22, gloss(MINT), 0.14)
-    disc(0.82, 0.05, 0, -0.32, 1.22, paint(WHITE, 0.4))
-    for k in range(12):
-        a = math.radians(30 * k)
-        disc(0.05 if k % 3 else 0.075, 0.03, 0.66 * math.sin(a), -0.35, 1.22 + 0.66 * math.cos(a), paint(VIOLET, 0.4), 0.005)
-    for long, a, thick in ((0.36, -58, 0.055), (0.54, 34, 0.042)):
-        a = math.radians(a)
-        tube([(0, -0.38, 1.22), (long * math.sin(a), -0.38, 1.22 + long * math.cos(a))], thick, paint(INK, 0.4))
-    disc(0.09, 0.08, 0, -0.38, 1.22, gloss(CORAL), 0.02)
-    for side in (-1, 1):
-        turned([(0.44, 0), (0.42, 0.14), (0.28, 0.33), (0, 0.4)], (side * 0.56, 0, 2.14), gloss(SUN), 0.04, (0, side * 32, 0))
-        tube([(side * 0.5, 0, 0.4), (side * 0.78, 0, 0)], 0.11, gloss(SUN))
-    tube([(-0.3, 0, 2.5), (-0.24, 0, 2.86), (0.24, 0, 2.86), (0.3, 0, 2.5)], 0.06, metal())
-
-
-# What each picture is about, and from which side it is seen.
-objects = {
-    "aw26-arches": (nested_arches, 16), "aw26-chair": (lambda: chair((0, 0, 0), SUN, 1, 16), 0), "aw26-flat-lay": (pencils, 0),
-    "aw26-glass-turn": (lambda: color_discs((MINT, VIOLET, SUN), 1.0, -44), 0), "aw26-glass": (lambda: color_discs((CORAL, SUN, MINT, LILAC, PINK), 0.72, -56), 0),
-    "aw26-headphones": (head_phones, 0), "aw26-hero": (stair_ball, 20), "aw26-lamp-night": (night_lamp, 18),
-    "aw26-lamp": (lambda: lamp((0, 0, 0), RED, 1, 60), 0), "aw26-radio": (lambda: radio((0, 0, 0), GREEN, 1, 14), 0), "aw26-set-walk": (cine_camera, -20),
-    "aw26-speaker": (lambda: speaker((0, 0, 0), MINT, 1, 14, strap=CORAL), 0), "aw26-swatches": (swatch_blocks, 32), "aw26-vases": (two_vases, 0),
-    # And two that are in no picture.
-    "lock": (padlock, 26, 1100, 0.14),
-    # What Pro does.
-    "coins": (coins, 14), "chain": (chain, 0), "van": (van, 24), "clock": (clock, 20),
-}
-
-
-def cut(name, build, side, pixels=720, height=0.1):
-    """One thing on nothing: `side` degrees round it, seen from a little above."""
-    scene = begin("#e6edff", 0.55)
-    build()
-    parts = [o for o in bpy.data.objects if o.type in ("MESH", "CURVE", "FONT")]
-    bpy.context.view_layer.update()
-    corners = [o.matrix_world @ Vector(c) for o in parts for c in o.bound_box]
-    low, high = (Vector(f(c[i] for c in corners) for i in range(3)) for f in (min, max))
-    middle, reach = (low + high) / 2, (high - low).length
-    a = math.radians(side)
-
-    def round_it(x, y, z):
-        return middle + Vector((x * math.cos(a) + y * math.sin(a), -x * math.sin(a) + y * math.cos(a), z)) * reach
-
-    softbox(round_it(-1.6, -1.9, 2.3), middle, reach * 0.8, 430 * reach ** 2 / 5, "#fff3e2")
-    softbox(round_it(2.4, -1.2, 0.9), middle, reach * 1.6, 110 * reach ** 2 / 5, "#dfe9ff")
-    softbox(round_it(0.8, 2.2, 1.8), middle, reach, 170 * reach ** 2 / 5)
-    camera = shoot(round_it(0, -4.6, 4.6 * height), middle, 160, 64)
-    camera.data.sensor_width = 36
-    scene.render.film_transparent = True
-    scene.render.resolution_x = scene.render.resolution_y = pixels // 2 if draft else pixels
-    scene.render.image_settings.file_format, scene.render.image_settings.color_mode = "PNG", "RGBA"
-    scene.render.filepath = os.path.join(out, name + ".png")
-    bpy.ops.render.render(write_still=True)
-
-
 stills = {
     "aw26-arches": arches_sky, "aw26-chair": chair_window, "aw26-flat-lay": flat_lay, "aw26-glass": glass_discs,
     "aw26-headphones": headphones_violet, "aw26-hero": set_group, "aw26-lamp": lamp_amber, "aw26-lamp-night": lamp_night,
@@ -924,10 +791,6 @@ films = {"aw26-glass-turn": (glass_turn, 4), "aw26-set-walk": (set_walk, 5)}
 
 if __name__ == "__main__":
     out = os.path.abspath(out)
-    if cut_out:
-        for name in wanted or objects:
-            cut(name, *objects[name])
-        sys.exit()
     for name in wanted or [*stills, *films]:
         if name in films:
             film(name, *films[name])

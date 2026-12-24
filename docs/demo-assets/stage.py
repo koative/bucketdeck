@@ -14,24 +14,11 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import studio
 from studio import *
+from props import chain, clock, coins, key, sign, van
 
 R, NECK, WALL = 5.0, 1.15, 0.16
 RIM = R + NECK
 FOOT = 0.42
-
-
-def clear(color="#eaf2ff"):
-    """Glass that lets the light through to what's in it: Cycles would shade it black without caustics."""
-    m = paint(color, 0.0, Transmission_Weight=1.0, IOR=1.42)
-    t = m.node_tree
-    end, body = t.nodes["Material Output"], t.nodes["Principled BSDF"]
-    way, through, mix = (t.nodes.new(k) for k in ("ShaderNodeLightPath", "ShaderNodeBsdfTransparent", "ShaderNodeMixShader"))
-    through.inputs[0].default_value = linear("#f2f7ff")
-    t.links.new(way.outputs["Is Shadow Ray"], mix.inputs[0])
-    t.links.new(body.outputs[0], mix.inputs[1])
-    t.links.new(through.outputs[0], mix.inputs[2])
-    t.links.new(mix.outputs[0], end.inputs[0])
-    return m
 
 
 def group(build, at, turn=0, size=1.0):
@@ -221,6 +208,61 @@ def turning(folder):
         print("PLACE", name[5:], round(cx - side / 2, 5), round(1 - cy - side / 2, 5), round(side, 5))
 
 
+# What a bucket holds, one block for every 4 GB: site/src/story/bucket.ts.
+folders = (("masters", 232.62, VIOLET), ("footage", 168.81, LILAC), ("deliverables", 128.53, MINT), ("photography", 84.34, SKY))
+unseen = ((-3.45, 6, 70.3), (3.6, 4, 45.31))
+
+
+def cost(lid):
+    """The folders on a lid, and in the box under it what no folder shows. Two pictures, so the page can lift one off the other."""
+    scene = begin("#c9d6ff", 0.35 if lid else 0.12)
+    wide, deep, high = 14.4, 4.0, 1.5
+    if lid:
+        box((wide, deep, high), (0, 0, 0.3), gloss(WHITE), 0.3, segments=10)
+        for side, (_, size, color) in enumerate(folders):
+            m = paint(color, 0.32, Coat_Weight=0.35, Coat_Roughness=0.1)
+            for k in range(round(size / 4)):
+                layer, at = divmod(k, 9)
+                x, y = at % 3 - 1, at // 3 - 1
+                box((0.95, 0.95, 0.95), (3.45 * (side - 1.5) + x, y, high + 0.3 + layer), m, 0.09, segments=3)
+        softbox((-12, -16, 17), (0, 0, 4), 3, 6200, "#fff1dd")
+        softbox((16, -12, 8), (0, 0, 4), 9, 1500, "#dfe9ff")
+        softbox((0, 7, 18), (0, 0, 5), 4, 1100)
+    else:
+        box((wide, deep, 0.3), (0, 0, 0), gloss(WHITE), 0.14, segments=8)
+        m = glow("#ff4c0c", 0.95)
+        for left, across, size in unseen:
+            for k in range(round(size / 4)):
+                box((0.95, 0.95, 0.95), (left - (across - 1) / 2 + k % across, 1 - k // across, 0.3), m, 0.09, segments=3)
+        softbox((-10, -14, 12), (0, 0, 0), 5, 900, "#a9bcff")
+    shoot((0, -58, 17), (0, 0, 3.6), 112, 60)
+    scene.render.film_transparent = True
+    scene.render.resolution_x, scene.render.resolution_y = (900, 660) if studio.draft else (2100, 1540)
+    return scene
+
+
+def tipped():
+    """An empty bucket on its side, and the one block that rolled out."""
+    scene = begin(SKY, 0.42)
+    ring(R * 0.5, 0.36, (0, 0, 0.36), gloss(WHITE))
+    vessel()
+    bail(62)
+    hub = bpy.data.objects.new("hub", None)
+    bpy.context.collection.objects.link(hub)
+    for o in list(bpy.data.objects):
+        if o.parent is None and o is not hub:
+            o.parent = hub
+    hub.rotation_euler = [math.radians(a) for a in (0, 78, -24)]
+    bpy.context.view_layer.update()
+    hub.location.z = -min((o.matrix_world @ Vector(c)).z for o in hub.children_recursive if o.type in ("MESH", "CURVE") for c in o.bound_box)
+    box((1.5, 1.5, 1.5), (8.6, -4.6, 0), paint(CORAL, 0.32, Coat_Weight=0.35, Coat_Roughness=0.1), 0.14, (0, 0, 28))
+    lights()
+    shoot((0, -58, 17), (3.2, 0, 5.1), 98, 40)
+    scene.render.film_transparent = scene.cycles.film_transparent_glass = True
+    scene.render.resolution_x, scene.render.resolution_y = (900, 660) if studio.draft else (2000, 1467)
+    return scene
+
+
 # Pro
 
 
@@ -230,41 +272,44 @@ def price():
         return re.search(r"price = (\d+)", f.read()).group(1)
 
 
-def figure(text, at, height, turn=0, on=True):
-    """A digit as a sign: a box with a face that lights up."""
+def figure(text, at, height, turn=0, on=True, deep=0.62):
+    """Letters as a sign: a case with a face that lights up."""
     hub = bpy.data.objects.new("figure", None)
     bpy.context.collection.objects.link(hub)
-    font = bpy.data.fonts.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../site/src/assets/fonts/funnel-display-800.ttf"))
-    for depth, y, offset, m in ((0.62, 0, 0, gloss(AMBER)), (0.05, -0.65, -0.075, glow("#ffbe3d", 2.6) if on else paint("#6d45b8", 0.3))):
-        words = bpy.data.curves.new("figure", "FONT")
-        words.body, words.size, words.extrude, words.offset, words.font, words.align_x = text, height / 0.7, depth, offset, font, "CENTER"
-        words.bevel_depth, words.bevel_resolution = (0.05, 5) if depth > 0.1 else (0, 0)
-        words.resolution_u = 24
-        part = add(words, m, (0, y, 0.05), (90, 0, 0))
+    fine = min(1, height / 3)
+    floor = None
+    for depth, y, offset, bevel, m in ((deep, 0, 0, 0.05 * fine, gloss(AMBER)), (0.05, -deep - 0.03, -0.075 * fine, 0, glow("#ffbe3d", 2.6) if on else paint("#6d45b8", 0.3))):
+        part = sign(text, height / 0.7, (0, y, 0.05), m, depth, bevel)
+        part.data.offset, part.data.space_character = offset, 1.05
         part.parent = hub
         bpy.context.view_layer.update()
-        # A dollar sign reaches below the line; it stands on the floor all the same.
-        floor = min((part.matrix_world @ Vector(c)).z for c in part.bound_box) if depth > 0.1 else floor
+        if floor is None:
+            # A dollar sign reaches below the line; it stands on the floor all the same.
+            floor = min((part.matrix_world @ Vector(c)).z for c in part.bound_box)
         part.location.z -= floor
     hub.location, hub.rotation_euler = at, (0, 0, math.radians(turn))
 
 
 def pro(on=True):
+    """The price on a plinth that says how often, and round it what Pro does: every thing whole, so the picture fits any screen."""
     scene = begin("#d3b8ff", 0.1)
-    sweep("#8a2fd6", back=7, bend=5)
-    for text, x, y, turn in zip("$" + price(), (-3.1, 0.05, 3.2), (0.1, 0, 0.1), (5, 0, -5)):
-        figure(text, (x, y, 0), 4.4, turn, on)
-    for build, at, turn, size in ((coins, (-5.3, -1.0, 0), 0, 0.95), (chain, (-1.5, -2.9, 0), 20, 0.62), (van, (1.75, -3.0, 0), -24, 0.68), (clock, (5.4, -1.2, 0), -14, 0.95)):
+    sweep("#8a2fd6", back=9, bend=6)
+    high = 2.5
+    box((10.2, 3.2, high), (0, 0.6, 0), gloss("#7a2bd0"), 0.36, segments=8)
+    for text, x, y, turn in zip("$" + price(), (-3.15, 0.1, 3.3), (0.6, 0.5, 0.6), (5, 0, -5)):
+        figure(text, (x, y, high), 4.9, turn, on)
+    figure("once", (0, -1.15, 0.72), 1.5, 0, on, 0.16)
+    for build, at, turn, size in ((coins, (-4.75, -2.9, 0), 0, 0.95), (chain, (-2.0, -4.5, 0), 20, 0.5), (van, (2.3, -4.2, 0), -24, 0.6), (clock, (4.9, -2.9, 0), -14, 0.95)):
         group(build, at, turn, size)
     if on:
         # What the signs throw on the floor: their faces alone would light it unevenly.
-        softbox((0, -1.6, 2.6), (0, -6, 0), 5, 260, "#ffb84d")
-    softbox((-9, -11, 13), (0, 0, 2), 3, 1500 if on else 520, "#e9dcff")
-    softbox((11, -7, 7), (0, 0, 2), 6, 420 if on else 160, "#b9a2ff")
-    softbox((0, 1.5, 11), (0, 0.4, 0), 6, 900 if on else 200, "#ffd9a0")
-    softbox((0, 5, 12), (0, 0, 3), 4, 700 if on else 260, "#c9b4ff")
-    shoot((0, -34, 6.6), (0, 0, 2.3), 75, 90)
-    scene.render.resolution_x, scene.render.resolution_y = (900, 540) if studio.draft else (2400, 1440)
+        softbox((0, -2.4, 3.4), (0, -7, 0), 5, 260, "#ffb84d")
+    softbox((-9, -13, 13), (0, 0, 2), 3, 1700 if on else 520, "#e9dcff")
+    softbox((12, -9, 7), (0, 0, 2), 6, 460 if on else 160, "#b9a2ff")
+    softbox((0, 2, 13), (0, 0.6, 2), 6, 900 if on else 200, "#ffd9a0")
+    softbox((0, 6, 14), (0, 0, 4), 4, 700 if on else 260, "#c9b4ff")
+    shoot((0, -40, 9.4), (0, 0, 3.05), 92, 90)
+    scene.render.resolution_x, scene.render.resolution_y = (900, 720) if studio.draft else (2000, 1600)
     return scene
 
 
@@ -297,6 +342,7 @@ BAIL, TURNS = -9, 16
 round_things = ("aw26-lamp", "aw26-speaker", "aw26-vases")
 stills = {
     "lit": lambda: bucket(), "dark": lambda: bucket(dark=True), "empty": lambda: bucket(empty=True), "alone": lambda: bucket(empty=True, alone=True),
+    "cost-lid": lambda: cost(True), "cost-box": lambda: cost(False), "tipped": tipped,
     "pro-on": lambda: pro(), "pro-off": lambda: pro(on=False),
 }
 
