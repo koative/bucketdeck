@@ -45,7 +45,7 @@ async function shelf(names: string[]) {
 export async function shareCard({ card, art }: Page): Promise<Uint8Array<ArrayBuffer>> {
   const pictures =
     art === 'bucket' ? [await place(set('bucket-lit'), 820, 470, -90)]
-    : art === 'price' ? [await place(set(`price-${price}-on`), 740, 500, 14)]
+    : art === 'price' ? [await place(set(`price-${price}-on`), 690, 552, 40)]
     : await shelf(art);
   const title = await text(card, 74, 530);
   const name = await text('Bucketdeck', 34, 400);
