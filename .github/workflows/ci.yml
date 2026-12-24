@@ -43,9 +43,10 @@ jobs:
           -quiet
       - name: Build and test for iPhone
         run: |
-          iphone=$(xcrun simctl list devices available --json | jq -er '
-            .devices | to_entries | map(select(.key | contains(".iOS-"))) | sort_by(.key) | last
-            | .value | map(select(.name | startswith("iPhone"))) | first | .udid')
+          # Any iPhone this Xcode can use; the machine also has some that are too new for it.
+          iphone=$(xcodebuild -showdestinations -project Bucketdeck.xcodeproj -scheme BucketdeckMobile \
+            -derivedDataPath DerivedData -disableAutomaticPackageResolution |
+            sed -nE 's/.*platform:iOS Simulator,.* id:([0-9A-F-]+),.* name:iPhone.*/\1/p' | sed -n 1p)
           xcodebuild test \
             -project Bucketdeck.xcodeproj \
             -scheme BucketdeckMobile \

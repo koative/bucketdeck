@@ -1,0 +1,28 @@
+# GitHub has few Macs with Xcode 27. When none is free for 15 minutes it fails the run before its first step, which
+# says nothing about the code, so that run starts again. A run that got a machine keeps its result.
+name: Retry CI
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 6
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - run: |
+          steps=$(gh api "repos/$GH_REPO/actions/runs/$RUN/jobs" --jq '[.jobs[].steps | length] | add')
+          # Starting an older run again would cancel the newer one of the same branch.
+          newest=$(gh run list --workflow CI --branch "$BRANCH" --limit 1 --json databaseId --jq '.[0].databaseId')
+          echo "steps: $steps, newest: $newest"
+          if [ "$steps" = 0 ] && [ "$newest" = "$RUN" ]; then gh run rerun "$RUN"; fi
