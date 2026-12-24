@@ -1,6 +1,7 @@
 import AppIntents
 import BucketdeckCore
 import BucketdeckS3
+import BucketdeckUpdates
 import SwiftUI
 
 @main
@@ -11,7 +12,7 @@ struct BucketdeckApp: App {
   #if PRO
     @State private var pro: ProParts
   #endif
-  @State private var updates = Updates()
+  @State private var updates: Updates
 
   init() {
     let model = AppModel(
@@ -24,6 +25,8 @@ struct BucketdeckApp: App {
     browser.attention = attention
     _model = State(initialValue: model)
     _browser = State(initialValue: browser)
+    let updates = Updates()
+    _updates = State(initialValue: updates)
     AppDependencyManager.shared.add(dependency: model)
     #if PRO
       let pro = ProParts(model: model, attention: attention, dataDirectory: Self.dataDirectory)
@@ -37,13 +40,13 @@ struct BucketdeckApp: App {
       #endif
       return browser.transfers.contains(where: \.isRunning) || !FolderSync.running.isEmpty
     }
-    delegate.onLaunch = { [updates] in
+    delegate.onLaunch = {
       // Tests run inside the app; they start what they need themselves.
       guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
       #if PRO
         pro.launch()
       #endif
-      Task { await updates.checkDaily() }
+      updates.start()
     }
   }
 

@@ -33,6 +33,14 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Koative LLC. Licensed under the GNU GPL v3.</string>
+	<key>SUFeedURL</key>
+	<string>https://github.com/koative/bucketdeck/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>H9kircY+bTzjMcUMwsOUiwITaP38UBIzsTo9uhYp7k0=</string>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>

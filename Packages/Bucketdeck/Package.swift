@@ -8,11 +8,13 @@ let package = Package(
   products: [
     .library(name: "BucketdeckCore", targets: ["BucketdeckCore"]),
     .library(name: "BucketdeckS3", targets: ["BucketdeckS3"]),
+    .library(name: "BucketdeckUpdates", targets: ["BucketdeckUpdates"]),
   ],
   dependencies: [
     .package(url: "https://github.com/swift-server/async-http-client.git", from: "1.36.2"),
     .package(url: "https://github.com/soto-project/soto.git", from: "7.17.0"),
     .package(url: "https://github.com/soto-project/soto-core.git", from: "7.17.0"),
+    .package(url: "https://github.com/sparkle-project/Sparkle.git", from: "2.11.1"),
   ],
   targets: [
     .target(name: "BucketdeckCore"),
@@ -25,6 +27,8 @@ let package = Package(
         .product(name: "SotoCore", package: "soto-core"),
       ]
     ),
+    // Only the Mac app links this one: iPhone and iPad update through the App Store.
+    .target(name: "BucketdeckUpdates", dependencies: [.product(name: "Sparkle", package: "Sparkle")]),
     .testTarget(name: "BucketdeckCoreTests", dependencies: ["BucketdeckCore"]),
     .testTarget(
       name: "BucketdeckS3Tests",

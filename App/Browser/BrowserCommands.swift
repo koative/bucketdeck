@@ -1,5 +1,6 @@
 import AppKit
 import BucketdeckCore
+import BucketdeckUpdates
 import SwiftUI
 
 /// Menu-bar commands; each mirrors a toolbar, context-menu or keyboard action in the browser.
@@ -25,11 +26,8 @@ struct BrowserCommands: Commands {
     let _ = MenuBarRefresh.schedule()
 
     CommandGroup(after: .appInfo) {
-      Button("Check for Updates…") {
-        UserDefaults.standard.set(SettingsTab.general.rawValue, forKey: SettingsTab.key)
-        openSettings()
-        Task { await updates.check() }
-      }
+      Button("Check for Updates…") { updates.check() }
+        .disabled(!updates.canCheck)
       #if PRO
         Button("Bucketdeck Pro…") {
           UserDefaults.standard.set(SettingsTab.pro.rawValue, forKey: SettingsTab.key)

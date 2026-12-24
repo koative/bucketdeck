@@ -121,9 +121,11 @@ import Testing
   #expect(S3Location(folder: "nonsense") == nil)
 }
 
-@Test func updatesCompareVersionsByNumber() {
-  #expect(Updates.isNewer("0.10.0", than: "0.9.3"))
-  #expect(Updates.isNewer("1.0", than: "0.9.3"))
-  #expect(!Updates.isNewer("0.3.1", than: "0.3.1"))
-  #expect(!Updates.isNewer("0.3.0", than: "0.3.1"))
+/// A release without these could never be updated from inside the app.
+@Test func theAppCanBeUpdated() {
+  let info = Bundle.main.infoDictionary ?? [:]
+  #expect((info["SUFeedURL"] as? String)?.hasPrefix("https://") == true)
+  #expect((info["SUPublicEDKey"] as? String).flatMap { Data(base64Encoded: $0) }?.count == 32)
+  #expect(info["SURequireSignedFeed"] as? Bool == true)
+  #expect(info["SUVerifyUpdateBeforeExtraction"] as? Bool == true)
 }

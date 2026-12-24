@@ -18,7 +18,9 @@ The demo seeder in `scripts/` is separate from the app. It reads credentials fro
 
 ## What the app contacts
 
-Bucketdeck talks to the storage endpoints of your connections, and to AWS sign-in services when a connection uses an AWS CLI profile that needs them. There is no account, no analytics and no crash reporting. One other request exists: **Check for Updates** asks GitHub for the newest release, when you choose it or once a day if you turn that on. It sends nothing about you or your storage, and the app never downloads or installs an update by itself.
+Bucketdeck talks to the storage endpoints of your connections, and to AWS sign-in services when a connection uses an AWS CLI profile that needs them. There is no account, no analytics and no crash reporting. One other request exists: **Check for Updates** asks GitHub for the newest release, when you choose it or once a day if you turn that on. It sends nothing about you or your storage.
+
+Updates are installed with [Sparkle](https://sparkle-project.org). The app checks Koative’s Ed25519 signature on the list of versions and on the download before it opens either, so someone who could change the files on GitHub still couldn’t hand you a different app. If Koative ever lost that key, an update would have to carry its Apple Developer ID signature and Apple’s notarization instead. Nothing is downloaded or installed until you choose it, unless you turn on **Install updates automatically**.
 
 ## Licenses
 

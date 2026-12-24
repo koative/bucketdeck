@@ -27,6 +27,7 @@
 		1CCAFAA44B616C6E19D9E5E9 /* FolderModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 947BFAA63004E5AB6D18282B /* FolderModel.swift */; };
 		1E296A624BEB2540F55B91B6 /* ConnectionForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8653C80A692D0F2E6CA05129 /* ConnectionForm.swift */; };
 		1E53F26AE50365DC9FF590AC /* BatchDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8192BE7E3E0630E1F18F0252 /* BatchDownloader.swift */; };
+		2016F4E1D2C67FBDF2B1E6D1 /* BucketdeckUpdates in Frameworks */ = {isa = PBXBuildFile; productRef = 3323DB86894FA53644B3A74A /* BucketdeckUpdates */; };
 		2203B9CDBD7BBAFB536BDA48 /* ProviderStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDB6BF4498AE9B63DB2BE3E2 /* ProviderStyle.swift */; };
 		2387A8A9B6139E97C7F87339 /* TestDoubles.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDEC132A8CB0ED429F2EBE88 /* TestDoubles.swift */; };
 		240A1CFB37D7EA2BBE424D2A /* BucketdeckIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55B4B45055D2568A7E2E5EB2 /* BucketdeckIntents.swift */; };
@@ -93,7 +94,6 @@
 		91BF4FA5CF4519D7CB14B639 /* Credits.html in Resources */ = {isa = PBXBuildFile; fileRef = EA9461E9E1045402E0C9A4D5 /* Credits.html */; };
 		985C545E4B08B3CD2E0187F5 /* CoverHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 427A7560F84A8E555BE56DCA /* CoverHeader.swift */; };
 		9915E80A74ED79409C2704B3 /* BucketStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70E9EF4BC2282B6F7E5BBEE1 /* BucketStyle.swift */; };
-		9B159558896F45F505E4CF52 /* Updates.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF6A81DFF1FEC1670A4DCDE9 /* Updates.swift */; };
 		9CCF17B32749DFF33AA7A40E /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 12536414872632A79F5A62F6 /* AppIcon.icon */; };
 		9F7B72F04F02BE9F26DB22F1 /* BatchDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8192BE7E3E0630E1F18F0252 /* BatchDownloader.swift */; };
 		A540B90858C4991226E104ED /* PreviewPager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 349A39BB8FD803BDC73FE3CA /* PreviewPager.swift */; };
@@ -248,7 +248,6 @@
 		DD79C2CFE767FFB797C10D92 /* MoveSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoveSheet.swift; sourceTree = "<group>"; };
 		DDB6BF4498AE9B63DB2BE3E2 /* ProviderStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderStyle.swift; sourceTree = "<group>"; };
 		DEF42BF0563A66B349BF4B0D /* SampleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleTests.swift; sourceTree = "<group>"; };
-		DF6A81DFF1FEC1670A4DCDE9 /* Updates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updates.swift; sourceTree = "<group>"; };
 		E1ECDCD086DE19F81926BB12 /* BrowserGridCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserGridCard.swift; sourceTree = "<group>"; };
 		E59C958FBA37FB305EDCDFC2 /* DeepSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepSearch.swift; sourceTree = "<group>"; };
 		E7D6B7C2244AF4405AA0F789 /* BrowserCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserCommands.swift; sourceTree = "<group>"; };
@@ -280,6 +279,7 @@
 			files = (
 				7901212BF49E8D329A87B283 /* BucketdeckCore in Frameworks */,
 				7952BB481B257CE30182E49F /* BucketdeckS3 in Frameworks */,
+				2016F4E1D2C67FBDF2B1E6D1 /* BucketdeckUpdates in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -321,7 +321,6 @@
 				427A7560F84A8E555BE56DCA /* CoverHeader.swift */,
 				DDB6BF4498AE9B63DB2BE3E2 /* ProviderStyle.swift */,
 				18982E1A73C3BE5FAD793ED7 /* SidebarRow.swift */,
-				DF6A81DFF1FEC1670A4DCDE9 /* Updates.swift */,
 				CC3F9CDB84A21CCB38C204E7 /* WelcomeView.swift */,
 			);
 			path = Shell;
@@ -575,6 +574,7 @@
 			packageProductDependencies = (
 				EC5312F05CA12786FEEEBEFA /* BucketdeckCore */,
 				BE6558695364A08CAC78471C /* BucketdeckS3 */,
+				3323DB86894FA53644B3A74A /* BucketdeckUpdates */,
 			);
 			productName = Bucketdeck;
 			productReference = CC8FCCDD8A730C63B8562CD7 /* Bucketdeck.app */;
@@ -798,7 +798,6 @@
 				09BA6E47E30B014FC87DB732 /* StorageOverviewView.swift in Sources */,
 				B25F386F6709E6D2F2B81575 /* StorageScan.swift in Sources */,
 				57E459EBA55DDB9C45E8C569 /* Treemap.swift in Sources */,
-				9B159558896F45F505E4CF52 /* Updates.swift in Sources */,
 				04BD364EDA1C208C70DC9FCA /* WelcomeView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -956,7 +955,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = App/Info.plist;
@@ -966,7 +965,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.4.1;
+				MARKETING_VERSION = 0.4.2;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.openbucket.app;
 				SDKROOT = macosx;
 			};
@@ -999,7 +998,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = App/Info.plist;
@@ -1009,7 +1008,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.4.1;
+				MARKETING_VERSION = 0.4.2;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.openbucket.app;
 				SDKROOT = macosx;
 			};
@@ -1102,6 +1101,10 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		3323DB86894FA53644B3A74A /* BucketdeckUpdates */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = BucketdeckUpdates;
+		};
 		8637D45B5707EAA08ABAAC0E /* BucketdeckS3 */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = BucketdeckS3;

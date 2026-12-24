@@ -19,6 +19,18 @@ fi
 : "${BUCKETDECK_SIGNING_IDENTITY:?Set BUCKETDECK_SIGNING_IDENTITY to your Developer ID Application SHA-1 fingerprint}"
 : "${BUCKETDECK_TEAM_ID:?Set BUCKETDECK_TEAM_ID to your Apple Developer team ID}"
 : "${BUCKETDECK_NOTARY_PROFILE:?Set BUCKETDECK_NOTARY_PROFILE to a notarytool Keychain profile}"
+: "${BUCKETDECK_UPDATE_KEY:?Set BUCKETDECK_UPDATE_KEY to the file with the private update signing key}"
+
+if [[ ! -r $BUCKETDECK_UPDATE_KEY ]]; then
+  echo "Cannot read the update signing key at $BUCKETDECK_UPDATE_KEY; without its signature no installed app takes the update." >&2
+  exit 1
+fi
+
+notes="$root/docs/releases/v$version.md"
+if [[ ! -f $notes ]]; then
+  echo "Write the release notes first: $notes" >&2
+  exit 1
+fi
 
 if [[ ! $BUCKETDECK_SIGNING_IDENTITY =~ ^[[:xdigit:]]{40}$ ]]; then
   echo "Set BUCKETDECK_SIGNING_IDENTITY to the 40-character SHA-1 fingerprint from security find-identity." >&2
@@ -105,6 +117,14 @@ if [[ $archs != *" arm64 "* || $archs != *" x86_64 "* ]]; then
   exit 1
 fi
 
+# Xcode signs Sparkle.framework but leaves the helpers inside it with their development signature, which notarization
+# refuses. Its XPC services only serve sandboxed apps, which this isn't.
+sparkle="$app/Contents/Frameworks/Sparkle.framework"
+rm -rf "$sparkle/XPCServices" "$sparkle/Versions/B/XPCServices"
+for code in "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle" "$app"; do
+  /usr/bin/codesign --force --sign "$BUCKETDECK_SIGNING_IDENTITY" --options runtime --timestamp "$code"
+done
+
 /usr/bin/codesign --verify --deep --strict --verbose=2 "$app"
 
 mkdir "$work/volume"
@@ -139,6 +159,25 @@ xcrun stapler validate "$image"
 /usr/bin/hdiutil verify "$image"
 /usr/sbin/spctl --assess --type open --context context:primary-signature --verbose=2 "$image"
 
+# The feed that installed copies read: this version, its notes without the install section, and the signatures of both
+# the DMG and the feed itself. It is made last because stapling changes the DMG.
+tools="$root/DerivedData/Release/SourcePackages/artifacts/sparkle/Sparkle/bin"
+mkdir "$work/feed"
+cp "$image" "$work/feed/$filename"
+/usr/bin/sed -e 1d -e '/^## Install$/,$d' "$notes" > "$work/feed/${filename%.dmg}.md"
+"$tools/generate_appcast" \
+  --ed-key-file "$BUCKETDECK_UPDATE_KEY" \
+  --download-url-prefix "https://github.com/koative/bucketdeck/releases/download/v$version/" \
+  --link https://bucketdeck.com/changelog/ \
+  --embed-release-notes \
+  "$work/feed"
+"$tools/sign_update" --verify --ed-key-file "$BUCKETDECK_UPDATE_KEY" "$work/feed/appcast.xml"
+if ! /usr/bin/grep -q "<sparkle:version>$build_number</sparkle:version>" "$work/feed/appcast.xml"; then
+  echo "The update feed does not offer build $build_number." >&2
+  exit 1
+fi
+
+mv "$work/feed/appcast.xml" "$distribution/appcast.xml"
 mv "$image" "$destination"
 (
   cd "$distribution"
@@ -148,3 +187,4 @@ mv "$image" "$destination"
 echo "Ready to review:"
 echo "$destination"
 echo "$destination.sha256"
+echo "$distribution/appcast.xml"

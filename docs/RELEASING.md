@@ -1,6 +1,6 @@
 # Releasing Bucketdeck for macOS
 
-Users download the app from [GitHub Releases](https://github.com/koative/bucketdeck/releases). Each published release has a version tag, release notes, a DMG named `Bucketdeck-macOS.dmg`, and a matching `.sha256` file. Because the name never changes, `https://github.com/koative/bucketdeck/releases/latest/download/Bucketdeck-macOS.dmg` (the README's download button) always downloads the newest release. The DMG contains a universal Apple silicon and Intel `Bucketdeck.app` and an Applications shortcut. GitHub's source archives are for developers; they are not the app installer.
+Users download the app from [GitHub Releases](https://github.com/koative/bucketdeck/releases). Each published release has a version tag, release notes, a DMG named `Bucketdeck-macOS.dmg`, a matching `.sha256` file, and `appcast.xml`, the signed feed that installed copies read to update themselves with [Sparkle](https://sparkle-project.org). A release without `appcast.xml` breaks Check for Updates for everyone, because the app always asks for the newest release’s feed. Because the name never changes, `https://github.com/koative/bucketdeck/releases/latest/download/Bucketdeck-macOS.dmg` (the README's download button) always downloads the newest release. The DMG contains a universal Apple silicon and Intel `Bucketdeck.app` and an Applications shortcut. GitHub's source archives are for developers; they are not the app installer.
 
 Publish only after the DMG is signed with Developer ID, accepted by Apple's notary service, stapled, and tested from the downloaded file. [Apple's direct-distribution guidance](https://developer.apple.com/documentation/technologyoverviews/distribution) explains why this matters for Gatekeeper.
 
@@ -23,7 +23,10 @@ Publish only after the DMG is signed with Developer ID, accepted by Apple's nota
    export BUCKETDECK_SIGNING_IDENTITY='40_CHARACTER_SHA1_FINGERPRINT'
    export BUCKETDECK_TEAM_ID='TEAMID'
    export BUCKETDECK_NOTARY_PROFILE='bucketdeck-release'
+   export BUCKETDECK_UPDATE_KEY='PATH_TO_THE_UPDATE_SIGNING_KEY'
    ```
+
+   The update signing key is a base64 Ed25519 seed; its public half is `SUPublicEDKey` in `project.yml`. Installed copies refuse an update signed with any other key, so keep a backup and never put it in a repository. Changing it takes a release signed with the same Developer ID; see [Sparkle’s notes on rotating keys](https://sparkle-project.org/documentation/#rotating-signing-keys).
 
 The project disables signing for ordinary local and CI builds. The release script enables Developer ID signing and Hardened Runtime for its archive. This local workflow keeps the certificate's private key and notarization credentials in the Mac's Keychain rather than uploading them to GitHub Actions.
 
@@ -40,9 +43,9 @@ The official app includes Bucketdeck Pro, whose code is in the private `koative/
    scripts/package-release.sh "$VERSION"
    ```
 
-   The script refuses to run when the version you pass differs from `MARKETING_VERSION` in `project.yml`, and it refuses to put an unnotarized image in `dist/`. It prints the archived version and build number, checks that the app is a universal binary containing both `arm64` and `x86_64`, verifies the app signature, signs the DMG itself with the same Developer ID, waits for notarization to be accepted, staples the ticket to the DMG, checks that Gatekeeper accepts the DMG, and writes it with its SHA-256 checksum to `dist/vVERSION/`. `dist/` is ignored by Git.
+   The script refuses to run when the version you pass differs from `MARKETING_VERSION` in `project.yml`, and it refuses to put an unnotarized image in `dist/`. It prints the archived version and build number, checks that the app is a universal binary containing both `arm64` and `x86_64`, verifies the app signature, signs the DMG itself with the same Developer ID, waits for notarization to be accepted, staples the ticket to the DMG, checks that Gatekeeper accepts the DMG, and writes it with its SHA-256 checksum to `dist/vVERSION/`. Last it writes `appcast.xml` there, with the notes from `docs/releases/vVERSION.md` up to **Install**, which people read in the update window. `dist/` is ignored by Git.
 
-4. Mount the DMG and test the app after copying it to Applications. Check a fresh connection, a known bucket and starting folder, a media thumbnail, a single and a batch download, and first launch from a downloaded copy. On a disposable bucket with **Allow changes** on, also check an upload, a drag-to-move, a delete and Update Mac in Compare with Local Folder. Test on another Mac when possible.
+4. Mount the DMG and test the app after copying it to Applications. Check a fresh connection, a known bucket and starting folder, a media thumbnail, a single and a batch download, and first launch from a downloaded copy. Update an older copy to this one too: see [Test an update](#test-an-update). On a disposable bucket with **Allow changes** on, also check an upload, a drag-to-move, a delete and Update Mac in Compare with Local Folder. Test on another Mac when possible.
 5. Tag the exact tested commit and create a **draft** GitHub release:
 
    ```sh
@@ -54,6 +57,7 @@ The official app includes Bucketdeck Pro, whose code is in the private `koative/
    gh release create "v$VERSION" \
      "dist/v$VERSION/Bucketdeck-macOS.dmg" \
      "dist/v$VERSION/Bucketdeck-macOS.dmg.sha256" \
+     "dist/v$VERSION/appcast.xml" \
      --draft --verify-tag \
      --title "Bucketdeck v$VERSION" \
      --notes-file "docs/releases/v$VERSION.md"
@@ -63,3 +67,13 @@ The official app includes Bucketdeck Pro, whose code is in the private `koative/
 7. The Homebrew cask `bucketdeck` in [koative/homebrew-tap](https://github.com/koative/homebrew-tap) updates itself: its daily `brew bump` workflow (on macOS, because the audit mounts the DMG) audits the new release and opens a pull request with the new version and checksum. To update right away, run **brew bump** from that repository's Actions tab. GitHub doesn't run checks on pull requests a workflow opens, so check the cask before merging: `brew audit --cask --strict --online koative/tap/bucketdeck` on the pull request's branch, and an install into a scratch folder with `brew install --cask --appdir=/tmp/bucketdeck-test koative/tap/bucketdeck`.
 
 Do not reuse a version tag for different app bits. Fixes after publishing get a new version and a new tag.
+
+The cask says `auto_updates true`: `brew upgrade` then looks at the version of the installed app, so it neither reinstalls an app that has already updated itself nor takes it back to an older version.
+
+## Test an update
+
+Before publishing, serve the new feed and DMG from this Mac and let an older copy take them. In a copy of `dist/vVERSION/`, change the DMG's address in `appcast.xml` to `http://127.0.0.1:8000/Bucketdeck-macOS.dmg`, sign the file again with Sparkle's `sign_update --ed-key-file "$BUCKETDECK_UPDATE_KEY" appcast.xml`, and run `python3 -m http.server 8000 --bind 127.0.0.1` there. Then start the older app with that feed and choose **Check for Updates…**:
+
+```sh
+open -n /path/to/older/Bucketdeck.app --args -SUFeedURL http://127.0.0.1:8000/appcast.xml
+```
