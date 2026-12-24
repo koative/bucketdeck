@@ -138,3 +138,27 @@ if (on('things')) {
   await atlas(turning.flatMap(({ frames }) => frames), 240, 16, 'things-turning', 74);
   writeFileSync(`${out}/things.json`, JSON.stringify(things.map(({ frames, ...thing }) => ({ ...thing, row: turning.findIndex(({ name }) => name === thing.name) }))) + '\n');
 }
+
+// The project's banners: the app icon as it is, the name, the line and the bucket on the page's blue.
+if (on('banner')) {
+  process.chdir(site);
+  const { text } = await import(`${site}/src/story/card.ts`) as typeof import('../../site/src/story/card');
+  const banner = async (file: string, [width, height]: number[], bucket: number[], icon: number[], name: number[], line: number[]) => {
+    const [title, words] = [await text('Bucketdeck', name[0], 2000), await text('The S3 browser\nfor people who\nlive in buckets.', line[0], 2000)];
+    const picture = await sharp(`${out}/bucket-lit.webp`).resize(bucket[0]).png().toBuffer();
+    const top = Math.max(0, -bucket[2]);
+    const [r, g, b] = grounds.blue;
+    await sharp({ create: { width, height, channels: 3, background: { r, g, b } } })
+      .composite([
+        { input: await sharp(picture).extract({ left: 0, top, width: Math.min(bucket[0], width - bucket[1]), height: Math.min(bucket[0] - top, height) }).png().toBuffer(), left: bucket[1], top: Math.max(0, bucket[2]) },
+        { input: await sharp(`${site}/../brand/app-icon/bucketdeck-1024.png`).resize(icon[0]).png().toBuffer(), left: icon[1], top: icon[2] },
+        { input: title.data, left: name[1], top: name[2] },
+        { input: words.data, left: line[1], top: line[2] },
+      ])
+      .jpeg({ quality: 93, chromaSubsampling: '4:4:4' })
+      .toFile(`${site}/../brand/banner/${file}.jpg`);
+  };
+  // Its size; then the bucket, the icon, the name and the line, each as size, left and top.
+  await banner('bucketdeck-banner', [2560, 1000], [1180, 1300, -92], [236, 150, 116], [146, 424, 158], [140, 164, 404]);
+  await banner('bucketdeck-social', [1280, 640], [740, 578, -48], [132, 54, 60], [84, 206, 84], [80, 62, 236]);
+}

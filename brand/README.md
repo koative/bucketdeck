@@ -6,13 +6,24 @@
 | `app-icon/bucketdeck-{32,64,128,256,512,1024}.png` | macOS's own rendering of that icon, with the system shape, margin and shadow | README, website, favicon, store listings, anywhere the app is shown |
 | `mark/bucketdeck-mark.svg` | The same bucket and cards as a flat, single-colour mark, no glass and no background | Small or single-colour use: docs, print, a wordmark lockup |
 | `mark/bucketdeck-mark-white.svg` | The flat mark in white | On blue or dark backgrounds |
-| `banner/bucketdeck-banner.jpg` | The first campaign banner (1264 × 848). It still shows the old icon and the old interface | Nothing new; replace it wherever it is in use |
+| `banner/bucketdeck-banner.jpg` | The wide banner (2560 × 1000): the app icon, the name, the line and the glass bucket from the website | The top of the README |
+| `banner/bucketdeck-social.jpg` | The same at 1280 × 640, readable at 400 pixels wide | GitHub's social preview, in the repository's settings |
 | `../site/src/pages/og/` | Draws a 1200 × 630 share card for every page of the site | Link previews of bucketdeck.com |
 | `https://bucketdeck.com/icon.png` | `app-icon/bucketdeck-256.png`, served at a fixed address by the site build (`site/src/pages/icon.png.ts`) | Other sites that link the product, such as koative.com's product list |
 
 Show the app icon as it is: no extra rounding, glow or shadow, since the image already carries what macOS draws. Don't recolour the bucket or rearrange its cards. The card colours mean something: the app uses the same ones for videos, photos and audio (`App/Design/FileKind.swift`). The name and icon are Koative LLC's and are not covered by the code license.
 
 ## Regenerating
+
+The banners use the website's own render of the bucket (`site/src/assets/set/bucket-lit.webp`), its blue and its typeface, and `app-icon/bucketdeck-1024.png`. After changing any of them, make both again:
+
+```sh
+cd site && bun install --frozen-lockfile && cd ..
+PANGOCAIRO_BACKEND=fontconfig bun docs/demo-assets/pack.ts - banner
+```
+
+Without that variable the words come out in another typeface. To render the bucket itself again, see [`docs/demo-assets/README.md`](../docs/demo-assets/README.md).
+
 
 After editing `App/AppIcon.icon`, build the app and re-render the PNGs from it, so they match what macOS shows:
 
