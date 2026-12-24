@@ -1,0 +1,119 @@
+---
+// The iPhone app isn't out: its real screens stand behind a barrier.
+import Prop from './Prop.astro';
+import Shot from './Shot.astro';
+import { appStoreURL } from '../data/mobile';
+
+const shots = import.meta.glob<{ default: ImageMetadata }>('../../../docs/media/ios/*.png', { eager: true });
+const screens = [
+  { file: 'home', caption: 'All your buckets', alt: 'The Buckets screen on iPhone: pinned folders, then two buckets as colored cards with their size, number of files and monthly cost.' },
+  { file: 'folder', caption: 'Folders with real thumbnails', alt: 'A campaign folder on iPhone, a grid of colorful product shots and two films.' },
+  { file: 'preview', caption: 'Swipe through what’s inside', alt: 'A picture from the bucket, full screen on iPhone: a lamp, a speaker and a radio on a blue set. Below it are buttons to share it, copy a link, see its details and delete it.' },
+  { file: 'share', caption: 'A link before you’ve sat down', alt: 'Share as Link on iPhone: a QR code, a choice from 15 minutes to 7 days, and a Copy Link button.' },
+  { file: 'insights', caption: 'What it all costs', alt: 'What a bucket costs, on iPhone: $14.07 a month, about $168.85 a year, the price of each folder, and $1.60 for uploads that never finished.' },
+].flatMap((screen) => {
+  const image = shots[`../../../docs/media/ios/${screen.file}.png`]?.default;
+  return image ? [{ ...screen, image }] : [];
+});
+---
+
+<section class="section on-blue" id="phone" aria-labelledby="phone-title">
+  <div class="phone-words">
+    <h2 id="phone-title">{appStoreURL ? 'Your buckets, on iPhone and iPad.' : 'Next stop: iPhone and iPad.'}</h2>
+    <div>
+      <p class="lede">
+        {appStoreURL
+          ? 'Browse, preview, share and see what it costs, in an app made for the phone.'
+          : 'We’re building a native app for both: browse, preview, share and see what it costs. It isn’t out yet. The changelog will say when it is.'}
+      </p>
+      <p>{appStoreURL ? <a class="button" href={appStoreURL}>Get it on the App Store</a> : <a href="/changelog/">Read the changelog</a>}</p>
+    </div>
+  </div>
+  {screens.length > 0 && (
+    <div class="line">
+      <div class="phones" tabindex="0" role="region" aria-label="Screens of the iPhone app">
+        {screens.map(({ image, caption, alt }) => (
+          <figure>
+            <Shot src={image} width={402} alt={alt} />
+            <figcaption>{caption}</figcaption>
+          </figure>
+        ))}
+      </div>
+      {!appStoreURL && <div class="barrier-at"><Prop name="barrier" height={180} /></div>}
+    </div>
+  )}
+</section>
+
+<style>
+  .phone-words {
+    display: grid;
+    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+    gap: 22px 60px;
+    align-items: end;
+  }
+
+  .phone-words > div {
+    display: grid;
+    gap: 14px;
+  }
+
+  .line {
+    position: relative;
+    max-width: 1140px;
+    margin-top: clamp(30px, 3.4vw, 50px);
+  }
+
+  .phones {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(180px, 1fr));
+    gap: clamp(16px, 2vw, 30px);
+    overflow-x: auto;
+    padding: 4px 4px 0;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .phones figure {
+    scroll-snap-align: center;
+  }
+
+  .phones :global(img) {
+    width: 100%;
+    border-radius: 13% / 6%;
+    box-shadow: 0 24px 40px -18px rgb(4 14 44 / 0.7);
+  }
+
+  figcaption {
+    height: 2.7em;
+    margin-top: 34px;
+    color: inherit;
+    font-size: 16px;
+    line-height: 1.35;
+    text-align: center;
+  }
+
+  /* It stands a step in front of the phones. */
+  .barrier-at {
+    position: absolute;
+    bottom: 60px;
+    left: 50%;
+    pointer-events: none;
+    transform: translateX(-50%);
+  }
+
+  @media (max-width: 734px) {
+    .phone-words {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .phones {
+      grid-template-columns: repeat(5, 186px);
+      margin-inline: calc(-1 * var(--gutter));
+      padding-inline: calc(50vw - 93px);
+    }
+
+    .barrier-at :global(.prop) {
+      height: 126px;
+    }
+  }
+</style>

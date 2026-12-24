@@ -368,7 +368,12 @@ pre {
 
 /* Sections */
 .section {
-  padding: clamp(80px, 11vw, 150px) var(--gutter);
+  padding: clamp(84px, 6.6vw, 98px) var(--gutter) clamp(56px, 6.6vw, 98px);
+}
+
+/* A link to a section shows it from its very top: the strip is in its colour. */
+main > [id] {
+  scroll-margin-top: -88px;
 }
 
 .section > * {
@@ -395,95 +400,6 @@ figcaption {
   margin-top: 22px;
   color: var(--ink-2);
   font-size: 14px;
-}
-
-/* Jobs, each in a bucket of its own colour */
-.jobs {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 22px;
-}
-
-.job {
-  --focus: #fff;
-  position: relative;
-  display: flex;
-  overflow: hidden;
-  flex-direction: column;
-  gap: 30px;
-  grid-column: span 7;
-  height: 680px;
-  padding: 40px 40px 0;
-  border-radius: var(--round);
-  background: var(--hue);
-  color: #fff;
-}
-
-.job.amber {
-  --focus: var(--ink);
-  color: var(--ink);
-}
-
-.job.narrow {
-  grid-column: span 5;
-}
-
-.job-text {
-  display: grid;
-  gap: 12px;
-  max-width: 30em;
-}
-
-.job-text p {
-  color: inherit;
-}
-
-.job .window {
-  width: max-content;
-  max-width: none;
-}
-
-.job .window img {
-  max-width: none;
-}
-
-.jobs-note {
-  margin-top: 24px;
-}
-
-/* Phone */
-.phone {
-  display: grid;
-  gap: 60px;
-}
-
-.phone .section-head {
-  margin-bottom: 0;
-}
-
-.phones {
-  display: grid;
-  grid-auto-columns: minmax(230px, 1fr);
-  grid-auto-flow: column;
-  gap: 26px;
-  overflow-x: auto;
-  padding: 4px 4px 30px;
-  scroll-snap-type: x proximity;
-}
-
-.phones figure {
-  scroll-snap-align: start;
-}
-
-.phones img {
-  width: 100%;
-  border-radius: 13% / 6%;
-  box-shadow: 0 24px 40px -18px rgb(4 14 44 / 0.7);
-}
-
-.phones figcaption {
-  color: inherit;
-  font-size: 16px;
 }
 
 /* Pro */
@@ -540,49 +456,6 @@ figcaption {
   display: grid;
   align-content: start;
   gap: 24px;
-}
-
-.evidence {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.evidence :is(th, td) {
-  padding: 18px 16px 18px 0;
-  border-top: 1px solid var(--line);
-  text-align: left;
-  vertical-align: top;
-}
-
-.evidence tr:last-child > * {
-  border-bottom: 1px solid var(--line);
-}
-
-.evidence th {
-  width: 34%;
-  font: 700 20px/1.25 var(--display);
-  letter-spacing: var(--track);
-}
-
-.evidence .state {
-  width: 8.4em;
-  font-size: 16px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.evidence .tested {
-  color: #0d7a43;
-}
-
-.evidence .not-yet {
-  color: var(--ink-2);
-}
-
-.evidence td:last-child {
-  padding-right: 0;
-  color: var(--ink-2);
-  font-size: 16px;
 }
 
 /* Free tools */
@@ -651,19 +524,6 @@ figcaption {
   color: #ecf2ff;
 }
 
-/* A thing from the same shelf as the ones in the bucket, beside a heading */
-.with-thing {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 40px;
-}
-
-.with-thing img {
-  flex: none;
-  margin-right: 6vw;
-}
-
 /* What to know about one service */
 .promises.facts {
   margin-top: 0;
@@ -703,8 +563,8 @@ figcaption {
   display: flex;
   justify-content: space-between;
   gap: 24px;
-  padding: 20px 0;
-  font: 700 21px/1.25 var(--display);
+  padding: 15px 0 16px;
+  font: 700 clamp(18px, 1.4vw, 20px)/1.25 var(--display);
   letter-spacing: var(--track);
   cursor: pointer;
   list-style: none;
@@ -736,83 +596,9 @@ figcaption {
   color: var(--ink-2);
 }
 
-/* The close: the app icon at the size of the page, with the download in its bucket */
-.close {
-  overflow: hidden;
-  padding: clamp(60px, 8vw, 120px) 0 clamp(70px, 8vw, 120px);
-  background: linear-gradient(var(--pale), #fff);
-}
-
-.close-icon {
-  --w: min(86vw, 760px);
-  position: relative;
-  width: var(--w);
-  margin-inline: auto;
-  padding-top: calc(var(--w) * 0.46);
-}
-
-/* Cards turn around a point far below, as in the icon. */
-.close-card {
-  position: absolute;
-  top: calc(var(--w) * 0.03);
-  left: 23.5%;
-  overflow: hidden;
-  width: 53%;
-  height: calc(var(--w) * 0.8);
-  border-radius: calc(var(--w) * 0.09);
-  background: var(--card);
-  transform: rotate(var(--turn, 0deg));
-  transform-origin: 50% calc(var(--w) * 1.23);
-}
-
-.close-card img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.close-bucket {
-  position: relative;
-  display: grid;
-  align-content: start;
-  justify-items: center;
-  gap: 22px;
-  min-height: calc(var(--w) * 0.68);
-  padding: calc(var(--w) * 0.08) 9% calc(var(--w) * 0.18);
-  border-radius: calc(var(--w) * 0.075) calc(var(--w) * 0.075) calc(var(--w) * 0.5) calc(var(--w) * 0.5);
-  background: linear-gradient(#2f80f6, #0a4fe0 70%);
-  box-shadow: inset 0 2px 1px rgb(255 255 255 / 0.65), inset 0 -10px 40px rgb(140 200 255 / 0.45), 0 40px 70px rgb(8 33 90 / 0.28);
-  color: #fff;
-  text-align: center;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .close-card {
-      animation: rise linear both;
-      animation-timeline: --close;
-      animation-range: entry 10% entry 95%;
-    }
-
-    .close {
-      view-timeline: --close;
-    }
-  }
-}
-
-@keyframes rise {
-  from {
-    transform: translateY(46%) rotate(0deg);
-  }
-}
-
-.brew code {
-  overflow-wrap: anywhere;
-}
-
 /* Footer */
 .footer {
-  padding: 70px var(--gutter) 48px;
+  padding: 56px var(--gutter) 36px;
   background: var(--deep);
   color: #ecf2ff;
   font-size: 15px;
@@ -1516,13 +1302,6 @@ progress {
 }
 
 @media (max-width: 1000px) {
-  .job,
-  .job.narrow {
-    grid-column: 1 / -1;
-    height: auto;
-    max-height: 700px;
-  }
-
   .tool-text,
   .pro-feature,
   .pro-feature:nth-child(even) {
@@ -1577,10 +1356,6 @@ progress {
     clip-path: inset(50%);
   }
 
-  .job {
-    padding: 28px 22px 0;
-  }
-
   .values > div {
     grid-template-columns: minmax(0, 1fr) auto;
     padding: 12px 0;
@@ -1589,12 +1364,6 @@ progress {
   .values dt {
     grid-column: 1 / -1;
     font-size: 15px;
-  }
-
-  .with-thing img {
-    width: 110px;
-    height: auto;
-    margin-right: 0;
   }
 
   .tool-list a {
@@ -1606,38 +1375,8 @@ progress {
     grid-column: 1 / -1;
   }
 
-  .evidence tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    border-top: 1px solid var(--line);
-    padding: 14px 0;
-  }
-
-  .evidence :is(th, td),
-  .evidence tr:last-child > * {
-    width: auto;
-    padding: 2px 0;
-    border: 0;
-  }
-
-  .evidence td:last-child {
-    grid-column: 1 / -1;
-  }
-
   .compare :is(td, thead th) {
     width: 66px;
-  }
-
-  .close-icon {
-    --w: min(100vw - 36px, 480px);
-  }
-
-  .close-bucket {
-    padding: 38px 9% 46%;
-  }
-
-  .evidence .state {
-    text-align: right;
   }
 }
 

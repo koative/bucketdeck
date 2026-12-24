@@ -1,0 +1,163 @@
+---
+// What was tested got a stamp. What wasn't, didn't.
+import Prop from './Prop.astro';
+import { docs } from '../data/links';
+
+const evidence = [
+  { name: 'Amazon S3', status: 'Tested', note: 'Browsing, the full write round trip, version history and restore pass live tests.' },
+  { name: 'Cloudflare R2', path: '/cloudflare-r2-mac/', status: 'Tested', note: 'Browsing and the full write round trip pass live tests. R2 has no tagging or versioning.' },
+  { name: 'Garage 2.4.1', status: 'Tested', note: 'Browsing and the full write round trip pass live tests.' },
+  { name: 'MinIO, RustFS and SeaweedFS', path: '/minio-mac/', status: 'Tested', note: 'Browsing and the full write round trip pass live tests on each.' },
+  { name: 'Adobe S3Mock', status: 'Tested', note: 'The write round trip passes.' },
+  { name: 'Ceph, Backblaze B2, Wasabi and others', status: 'Not yet tested', note: 'No live result yet.' },
+];
+---
+
+<section class="section on-paper" id="storage" aria-labelledby="storage-title">
+  <div class="split">
+    <div class="split-head">
+      <h2 id="storage-title">Tested, not just “compatible”.</h2>
+      <p class="lede">
+        Pick a service and the endpoint fills in from your region, or enter your own. Sign in with access keys or an AWS
+        CLI profile, including roles and IAM Identity Center.
+      </p>
+      <p><a href={`${docs}/compatibility.md`}>What was tested, and how</a></p>
+      <div class="stamp-at"><Prop name="stamp" height={176} /></div>
+    </div>
+    <table class="evidence">
+      <thead class="sr-only"><tr><th scope="col">Service</th><th scope="col">Details</th><th scope="col">Result</th></tr></thead>
+      <tbody>
+        {evidence.map(({ name, path, status, note }) => (
+          <tr>
+            <th scope="row">{path ? <a href={path}>{name}</a> : name}</th>
+            <td>{note}</td>
+            <td class="state">{status === 'Tested' ? <span class="mark">{status}</span> : status}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script>
+  // The stamp comes down once for each row.
+  const table = document.querySelector('.evidence')!;
+  const arrive = new IntersectionObserver(([{ isIntersecting }]) => {
+    if (!isIntersecting) return;
+    arrive.disconnect();
+    table.toggleAttribute('data-on', true);
+  }, { threshold: 0.5 });
+  arrive.observe(table);
+</script>
+
+<style>
+  .stamp-at {
+    margin-top: 26px;
+  }
+
+  .evidence {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .evidence :is(th, td) {
+    padding: 16px 20px 16px 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  .evidence tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  .evidence th {
+    width: 34%;
+    font: 700 20px/1.25 var(--display);
+    letter-spacing: var(--track);
+  }
+
+  .evidence td {
+    color: var(--ink-2);
+    font-size: 16px;
+  }
+
+  .evidence .state {
+    width: 8.6em;
+    padding-right: 0;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .mark {
+    display: inline-block;
+    padding: 5px 12px 6px;
+    border: 3px solid;
+    border-radius: 9px;
+    color: #c5321f;
+    font: 800 19px/1 var(--display);
+    transform: rotate(var(--turn, -5deg));
+  }
+
+  tr:nth-child(2) .mark { --turn: 3deg; }
+  tr:nth-child(3) .mark { --turn: -2deg; }
+  tr:nth-child(4) .mark { --turn: 5deg; }
+
+  @media (max-width: 1000px) {
+    .stamp-at {
+      display: none;
+    }
+  }
+
+  @media (max-width: 734px) {
+    .evidence tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 6px 14px;
+      align-items: center;
+      padding: 13px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .evidence tr:last-child {
+      border-bottom: 0;
+    }
+
+    .evidence tr :is(th, td) {
+      width: auto;
+      padding: 0;
+      border: 0;
+    }
+
+    .evidence .state {
+      grid-row: 1;
+      grid-column: 2;
+    }
+
+    .evidence td:not(.state) {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .evidence:not([data-on]) .mark {
+      visibility: hidden;
+    }
+
+    .evidence[data-on] .mark {
+      animation: stamp 0.34s cubic-bezier(0.5, 0, 0.9, 0.6) both;
+    }
+
+    tr:nth-child(2) .mark { animation-delay: 0.22s !important; }
+    tr:nth-child(3) .mark { animation-delay: 0.44s !important; }
+    tr:nth-child(4) .mark { animation-delay: 0.66s !important; }
+    tr:nth-child(5) .mark { animation-delay: 0.88s !important; }
+  }
+
+  @keyframes stamp {
+    0% { opacity: 0; transform: rotate(var(--turn, -5deg)) scale(2.1); }
+    62% { opacity: 1; transform: rotate(var(--turn, -5deg)) scale(0.92); }
+    100% { transform: rotate(var(--turn, -5deg)); }
+  }
+</style>

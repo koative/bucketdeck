@@ -1,0 +1,170 @@
+---
+// The free app's four jobs. Each window is a shelf, and what stands on it says what the window is for.
+import Prop from './Prop.astro';
+import Shot from './Shot.astro';
+import overviewShot from '../../../docs/media/storage-overview.png';
+import restoreShot from '../assets/job-restore.png';
+import shareShot from '../assets/job-share.png';
+import compareShot from '../assets/job-compare.png';
+
+const jobs = [
+  {
+    title: 'Bring back the file someone deleted.',
+    text: 'On a versioned bucket, Show Deleted Files lists what’s gone and Restore puts it back. Browse As Of shows a folder as it was on any date.',
+    image: restoreShot, width: 900, hue: 'violet', shift: 0, thing: 'lifebuoy', height: 184,
+    alt: 'Show Deleted Files in a campaign folder: two deleted photos marked with a trash icon, and the Info panel showing the selected photo as deleted.',
+  },
+  {
+    title: 'Send a link that expires on its own.',
+    text: 'From 15 minutes to 7 days, signed on your Mac, so no server sees your keys. Copy it, share it, or scan its QR code.',
+    image: shareShot, width: 860, hue: 'teal', shift: -196, narrow: true, thing: 'hourglass', height: 172,
+    alt: 'The Share Link sheet for a photo: a link that expires in one day, Copy Link and Share buttons, and a QR code for the link.',
+  },
+  {
+    title: 'Check a local copy against S3.',
+    text: 'Compare matches files by path, size and checksum, then sends only what’s new or changed, either way. It never deletes.',
+    image: compareShot, width: 760, hue: 'amber', shift: 0, narrow: true, thing: 'scales', height: 140,
+    alt: 'Compare with Local Folder: 17 files compared, filters for size differs, missing in S3, only in S3 and identical, and Update S3 and Update Mac buttons.',
+  },
+  {
+    title: 'See what’s filling the bucket.',
+    text: 'A live map of any bucket or folder. It shows the kinds of files inside, their storage classes and the largest ones.',
+    image: overviewShot, width: 850, hue: 'indigo', shift: 0, thing: 'magnifier', height: 178,
+    alt: 'Storage Overview of a whole bucket, 616.68 GB in 356 objects: a treemap of its folders colored by the kinds of files inside, mostly video, next to its storage class and the largest files.',
+  },
+];
+---
+
+<section class="section on-pale" id="features" aria-labelledby="jobs-title">
+  <h2 id="jobs-title">The S3 jobs a web console makes slow.</h2>
+  <div class="jobs">
+    {jobs.map(({ title, text, image, width, hue, shift, narrow, thing, height, alt }) => (
+      <article class:list={['job', hue, { narrow }]} style={`--hue: var(--${hue})`}>
+        <div class="job-text">
+          <h3>{title}</h3>
+          <p>{text}</p>
+        </div>
+        <div class="shelf">
+          <Prop name={thing} height={height} />
+          <figure class="window" style={shift ? `margin-left: ${shift}px` : undefined}>
+            <Shot src={image} width={width} alt={alt} />
+          </figure>
+        </div>
+      </article>
+    ))}
+  </div>
+  <p class="fine">Real Bucketdeck windows. All four are in the free app.</p>
+</section>
+
+<style>
+  .jobs {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 22px;
+    margin-block: clamp(30px, 3.4vw, 50px) 20px;
+  }
+
+  .job {
+    --focus: #fff;
+    display: flex;
+    overflow: hidden;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 24px;
+    grid-column: span 7;
+    height: 540px;
+    padding: 34px 36px 0;
+    border-radius: var(--round);
+    background: var(--hue);
+    color: #fff;
+  }
+
+  .job.amber {
+    --focus: var(--ink);
+    color: var(--ink);
+  }
+
+  .job.narrow {
+    grid-column: span 5;
+  }
+
+  .job-text {
+    display: grid;
+    gap: 12px;
+    max-width: 30em;
+  }
+
+  .shelf {
+    position: relative;
+    height: 224px;
+  }
+
+  .shelf :global(.prop) {
+    position: absolute;
+    z-index: 1;
+    right: 26px;
+    bottom: calc(100% - 3px);
+  }
+
+  .shelf :global(.prop img) {
+    transform-origin: 50% 100%;
+    transition: transform 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+
+  .job:hover :global(.prop img) {
+    transform: rotate(-5deg);
+  }
+
+  .window {
+    width: max-content;
+  }
+
+  .window :global(img) {
+    max-width: none;
+  }
+
+  /* Beside the thing, not over it */
+  @media (min-width: 1001px) {
+    .job-text p {
+      max-width: calc(100% - 130px);
+    }
+
+    .job:not(.narrow) .job-text p {
+      max-width: 27em;
+    }
+  }
+
+  @media (max-width: 1000px) {
+    .job.job {
+      grid-column: 1 / -1;
+      height: auto;
+      gap: 150px;
+    }
+  }
+
+  @media (max-width: 734px) {
+    .job.job {
+      gap: 96px;
+      padding: 24px 20px 0;
+    }
+
+    .shelf {
+      height: 168px;
+    }
+
+    .jobs {
+      gap: 14px;
+    }
+
+    .shelf :global(.prop) {
+      right: 10px;
+      height: min(var(--h) * 0.62, 108px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shelf :global(.prop img) {
+      transition: none;
+    }
+  }
+</style>

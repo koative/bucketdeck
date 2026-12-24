@@ -1,0 +1,177 @@
+---
+// The sample bucket's folders on a lid, one block for every 4 GB. Lift it, and there is what the bill has and no folder shows.
+import { Image } from 'astro:assets';
+import { picture } from '../story/pictures';
+import { files } from '../story/files';
+import { sum } from '../story/bucket';
+
+const gigabytes = (bytes: number) => bytes / 1e9;
+const seen = files.filter(({ hidden }) => !hidden);
+const uploads = files.filter(({ hidden }) => hidden === 'upload');
+const versions = files.filter(({ hidden }) => hidden === 'version');
+const inFolders = Math.round(gigabytes(sum(seen)));
+const billed = Math.round(gigabytes(sum(files)));
+// Amazon's list price for Frankfurt, per GiB and month: what the app shows for the sample.
+const monthly = ((sum([...uploads, ...versions]) / 2 ** 30) * 0.0245).toFixed(2);
+
+// Where each folder's blocks end in the picture, in percent of it: docs/demo-assets/stage.py.
+const folders = [['masters', 14.4, 0], ['footage', 38.2, 21], ['deliverables', 61.8, 31.6], ['photography', 85.5, 43.7]] as const;
+const size = (name: string) => Math.round(gigabytes(sum(seen.filter(({ key }) => key.startsWith(`${name}/`)))));
+const layer = { alt: '', widths: [440, 880, 1320, 1760], sizes: '(max-width: 900px) 94vw, min(60vw, 860px)' };
+---
+
+<section class="cost section on-deep" id="cost" aria-labelledby="cost-title">
+  <div class="cost-words">
+    <h2 id="cost-title">Your folders say {inFolders} GB. <span>Your bill says {billed} GB.</span></h2>
+    <p class="lede">
+      {uploads.length === 3 ? 'Three' : uploads.length} uploads that never finished and {versions.length} earlier versions cost ${monthly} a month, and no
+      folder shows them. <a href="/pro/">Cost Insights in Pro</a> does.
+    </p>
+    <p class="fine">
+      The sample bucket that comes with the app, at Amazon’s list price for Frankfurt.{' '}
+      <a href="/s3-cost-calculator/">What does your bucket cost?</a>
+    </p>
+  </div>
+  <div class="map" role="img" aria-label={`The sample bucket as blocks. On top, its folders: ${folders.map(([name]) => `${name} ${size(name)} GB`).join(', ')}. Under them, in no folder: ${Math.round(gigabytes(sum(uploads)))} GB of unfinished uploads and ${Math.round(gigabytes(sum(versions)))} GB of earlier versions.`}>
+    <div class="under">
+      <Image src={picture('cost-box')} {...layer} />
+      <p style="left: 26%"><strong>{Math.round(gigabytes(sum(uploads)))} GB</strong> unfinished uploads</p>
+      <p style="left: 75%"><strong>{Math.round(gigabytes(sum(versions)))} GB</strong> earlier versions</p>
+    </div>
+    <div class="lid">
+      <Image src={picture('cost-lid')} {...layer} />
+      {folders.map(([name, x, y]) => <p style={`left: ${x}%; bottom: ${100 - y}%`}><strong>{size(name)} GB</strong> {name}</p>)}
+    </div>
+  </div>
+</section>
+
+<style>
+  /* The section's own measure, with two columns in it */
+  .cost {
+    display: grid;
+    grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
+    gap: clamp(36px, 5vw, 80px);
+    align-items: center;
+    overflow: hidden;
+    padding-inline: max(var(--gutter), (100vw - var(--measure)) / 2);
+  }
+
+  .cost > * {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+  }
+
+  h2 {
+    font-size: clamp(36px, 4.5vw, 68px);
+  }
+
+  h2 span {
+    display: block;
+    color: #ff9466;
+  }
+
+  .cost-words {
+    display: grid;
+    order: 2;
+    gap: 22px;
+  }
+
+  /* The lid lies on the box in the same frame, and goes up. Room for that, and for the names over and under it. */
+  .map {
+    --lift: 18%;
+    position: relative;
+    padding: 17% 0 9%;
+  }
+
+  .map :global(img) {
+    width: 100%;
+  }
+
+  .under,
+  .lid {
+    position: relative;
+  }
+
+  .lid {
+    position: absolute;
+    inset: auto 0 9cqw;
+    transform: translateY(calc(-1 * var(--lift)));
+  }
+
+  .map {
+    container-type: inline-size;
+  }
+
+  .map p {
+    position: absolute;
+    width: 26%;
+    margin-left: -13%;
+    font: 600 clamp(11.5px, 1.1vw, 16px) / 1.2 var(--display);
+    text-align: center;
+  }
+
+  .map strong {
+    display: block;
+    font-size: 1.4em;
+    font-weight: 800;
+  }
+
+  .lid p {
+    padding-bottom: 7px;
+  }
+
+  .under p {
+    top: calc(100% + 10px);
+    width: 40%;
+    margin-left: -20%;
+    color: #ffb393;
+  }
+
+  @media (max-width: 900px) {
+    .cost {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
+
+    .cost-words {
+      order: 0;
+    }
+
+    .map {
+      padding-block: 23% 14%;
+    }
+
+    .lid {
+      bottom: 14cqw;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .map {
+        view-timeline: --map;
+      }
+
+      .lid {
+        animation: lift linear both;
+        animation-timeline: --map;
+        animation-range: entry 70% contain 30%;
+      }
+
+      .under p {
+        animation: show linear both;
+        animation-timeline: --map;
+        animation-range: entry 95% contain 25%;
+      }
+    }
+  }
+
+  @keyframes lift {
+    from { transform: none; }
+  }
+
+  @keyframes show {
+    from { opacity: 0; }
+  }
+</style>

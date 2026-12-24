@@ -1,0 +1,72 @@
+---
+import { Picture } from 'astro:assets';
+import { picture } from '../story/pictures';
+import { dmg } from '../data/links';
+---
+
+<section class="close on-blue" id="get" aria-labelledby="get-title">
+  <Picture src={picture('bucket-lit')} alt="" widths={[640, 960, 1280, 2000]} sizes="(max-width: 900px) 120vw, min(50vw, 730px)" formats={['avif']} fallbackFormat="webp" quality={62} />
+  <div class="close-words">
+    <h2 id="get-title">Get Bucketdeck.</h2>
+    <p class="lede">Nothing you can do in the free app will move into Pro.</p>
+    <a class="button" href={dmg}>Download for macOS</a>
+    <p class="fine">Or with Homebrew: <code>brew install <span style="white-space: nowrap">--cask</span> koative/tap/bucketdeck</code></p>
+  </div>
+</section>
+
+<style>
+  .close {
+    --w: min(50vw, 730px);
+    display: grid;
+    grid-template-columns: var(--w) minmax(0, 1fr);
+    gap: clamp(20px, 3vw, 50px);
+    align-items: center;
+    overflow: hidden;
+    padding: clamp(10px, 1.4vw, 24px) max(var(--gutter), (100vw - var(--measure)) / 2);
+  }
+
+  .close :global(img) {
+    width: 100%;
+    margin-left: -4%;
+  }
+
+  .close-words {
+    display: grid;
+    gap: 22px;
+    justify-items: start;
+  }
+
+  h2 {
+    font-size: clamp(44px, 5.4vw, 84px);
+  }
+
+  .close .button {
+    min-height: 68px;
+    padding-inline: 32px;
+    font-size: 22px;
+  }
+
+  code {
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 900px) {
+    .close {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+      padding: 88px var(--gutter) 0;
+    }
+
+    /* As far as the rim's belly: the footer is the table it stands behind. */
+    .close :global(picture) {
+      order: 2;
+      width: 120vw;
+      height: 112vw;
+      margin: -4vw 0 0 calc(50% - 60vw);
+    }
+
+    .close :global(img) {
+      margin: 0;
+    }
+  }
+</style>

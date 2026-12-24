@@ -31,7 +31,7 @@ interface Spot {
 }
 
 /** When things happen, in screens scrolled. At `swap` the picture becomes a bucket and things that can move. */
-const cue = { closing: [0.04, 0.62], keys: [0.6, 1.54], opening: [1.56, 2.06], swap: 2.02, flight: 2.05, sink: [2.24, 2.64], rise: [2.22, 2.7], done: 3.12 } as const;
+const cue = { closing: [0.04, 0.62], keys: [0.6, 1.42], opening: [1.44, 1.92], swap: 1.88, flight: 1.9, sink: [2.09, 2.48], rise: [2.07, 2.54], done: 2.96 } as const;
 /** What the light stops at: far apart, and down the list. */
 const stops = ['arches', 'chair', 'lamp-night', 'set-walk'];
 const [restSide, restColumns, turnSide, turns] = [360, 7, 240, 16];
@@ -338,7 +338,7 @@ export function direct(take: HTMLElement, { things, cells, atlas, turning, turni
   // Tab reaches links that have scrolled out of the light: bring their shot back.
   words.forEach((block, index) =>
     block.addEventListener('focusin', () => {
-      if (block.style.pointerEvents === 'none') scrollTo({ top: top + [0, 1.1, cue.done][index] * height });
+      if (block.style.pointerEvents === 'none') scrollTo({ top: top + [0, 1, cue.done][index] * height });
     }),
   );
 }

@@ -1,0 +1,133 @@
+---
+// The free tools on one shelf, each as the thing it is about.
+import Prop from './Prop.astro';
+import { tools } from '../data/tools';
+interface Props {
+  /** The tool whose page this is: it's off the shelf. */
+  except?: string;
+}
+const { except } = Astro.props;
+---
+
+<ul class="tool-shelf">
+  {tools.filter(({ path }) => path !== except).map(({ path, name, text, thing, height }) => (
+    <li>
+      <a href={path}>
+        <span class="on-shelf"><Prop name={thing} height={height} /></span>
+        <strong>{name}</strong>
+        <span class="about">{text}</span>
+      </a>
+    </li>
+  ))}
+</ul>
+
+<style>
+  .tool-shelf {
+    display: flex;
+  }
+
+  li {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  a {
+    display: grid;
+    align-content: start;
+    height: 100%;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  a:focus-visible {
+    outline-offset: 6px;
+  }
+
+  .on-shelf {
+    position: relative;
+    display: flex;
+    align-items: end;
+    justify-content: center;
+    height: 172px;
+    padding-inline: 6px;
+    /* The board: its top and its front */
+    border-bottom: 16px solid #fff;
+  }
+
+  .on-shelf::after {
+    position: absolute;
+    top: calc(100% + 16px);
+    right: 0;
+    left: 0;
+    height: 18px;
+    background: linear-gradient(rgb(4 20 70 / 0.34), transparent);
+    content: '';
+  }
+
+  li:first-child .on-shelf {
+    border-bottom-left-radius: 5px;
+  }
+
+  li:last-child .on-shelf {
+    border-bottom-right-radius: 5px;
+  }
+
+  .on-shelf :global(.prop img) {
+    transform-origin: 50% 100%;
+    transition: transform 0.45s cubic-bezier(0.3, 1.7, 0.5, 1);
+  }
+
+  a:hover .on-shelf :global(.prop img) {
+    transform: translateY(-12px) rotate(-3deg);
+  }
+
+  strong {
+    padding: 34px 14px 8px;
+    font: 700 21px/1.12 var(--display);
+    letter-spacing: var(--track);
+  }
+
+  a:hover strong {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.14em;
+  }
+
+  .about {
+    padding-inline: 14px;
+    font-size: 15px;
+    line-height: 1.42;
+  }
+
+  /* Too narrow for all of it: the shelf slides. */
+  @media (max-width: 1000px) {
+    .tool-shelf {
+      overflow-x: auto;
+      margin-inline: calc(-1 * var(--gutter));
+      padding: 14px var(--gutter) 6px;
+      scroll-padding-inline: var(--gutter);
+      scroll-snap-type: x proximity;
+      scrollbar-width: none;
+    }
+
+    li {
+      flex: 0 0 172px;
+      min-width: 0;
+      scroll-snap-align: start;
+    }
+
+    .on-shelf {
+      height: 160px;
+    }
+
+    .on-shelf :global(.prop) {
+      height: calc(var(--h) * 0.88);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .on-shelf :global(.prop img) {
+      transition: none;
+    }
+  }
+</style>

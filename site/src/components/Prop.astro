@@ -1,0 +1,46 @@
+---
+// One thing from the set, standing on whatever is under it.
+import { Image } from 'astro:assets';
+import { picture } from '../story/pictures';
+interface Props {
+  name: string;
+  /** Its largest height on the page, in pixels. */
+  height: number;
+  eager?: boolean;
+}
+const { name, height, eager = false } = Astro.props;
+const src = picture(name);
+const width = Math.round((height * src.width) / src.height);
+---
+
+<span class:list={['prop', name]} style={`--h: ${height}px; aspect-ratio: ${src.width} / ${src.height}`}>
+  <Image src={src} alt="" width={width} densities={[1, 2]} loading={eager ? 'eager' : 'lazy'} />
+</span>
+
+<style>
+  .prop {
+    position: relative;
+    display: block;
+    flex: none;
+    height: var(--h);
+    isolation: isolate;
+  }
+
+  .prop :global(img) {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+  }
+
+  .prop::after {
+    position: absolute;
+    z-index: -1;
+    right: 2%;
+    bottom: -4px;
+    left: 2%;
+    height: 14px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, var(--shade, rgb(6 14 50 / 0.5)), transparent);
+    content: '';
+  }
+</style>

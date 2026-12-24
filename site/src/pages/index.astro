@@ -1,83 +1,27 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
+import Close from '../components/Close.astro';
+import Cost from '../components/Cost.astro';
+import Evidence from '../components/Evidence.astro';
 import Faq from '../components/Faq.astro';
 import Footer from '../components/Footer.astro';
+import Jobs from '../components/Jobs.astro';
 import Keys from '../components/Keys.astro';
+import Phones from '../components/Phones.astro';
 import Pro from '../components/Pro.astro';
-import Shot from '../components/Shot.astro';
+import Safety from '../components/Safety.astro';
 import Take from '../components/Take.astro';
-import { ArrowRight } from '@lucide/astro';
-import { Image } from 'astro:assets';
-import overviewShot from '../../../docs/media/storage-overview.png';
-import restoreShot from '../assets/job-restore.png';
-import shareShot from '../assets/job-share.png';
-import compareShot from '../assets/job-compare.png';
-import lockThing from '../assets/story/lock.webp';
-import { dmg, docs, repo, site } from '../data/links';
-import { appStoreURL } from '../data/mobile';
+import ToolShelf from '../components/ToolShelf.astro';
+import { dmg, site } from '../data/links';
 import { checkoutURL, price, trialDays } from '../data/pro';
 import { releases } from '../data/releases';
 import { faqPage } from '../data/structured';
-import { tools } from '../data/tools';
 
 // The label shows the newest published release; if GitHub can't be reached at build time
 // it says "Latest release" rather than guessing from an unreleased project.yml.
 const version = (await releases())[0]?.tag_name.replace(/^v/, '') ?? null;
 const release = version ? `Version ${version}` : 'Latest release';
-
-const jobs = [
-  {
-    title: 'Bring back the file someone deleted.',
-    text: 'On a versioned bucket, Show Deleted Files lists what’s gone and Restore puts it back. Browse As Of shows a folder as it was on any date.',
-    image: restoreShot, width: 900, hue: 'violet', shift: 0,
-    alt: 'Show Deleted Files in a campaign folder: two deleted photos marked with a trash icon, and the Info panel showing the selected photo as deleted.',
-  },
-  {
-    title: 'Send a link that expires on its own.',
-    text: 'From 15 minutes to 7 days, signed on your Mac, so no server sees your keys. Copy it, share it, or scan its QR code.',
-    image: shareShot, width: 860, hue: 'teal', shift: -196, narrow: true,
-    alt: 'The Share Link sheet for a photo: a link that expires in one day, Copy Link and Share buttons, and a QR code for the link.',
-  },
-  {
-    title: 'Check a local copy against S3.',
-    text: 'Compare matches files by path, size and checksum, then sends only what’s new or changed, either way. It never deletes.',
-    image: compareShot, width: 760, hue: 'amber', shift: 0, narrow: true,
-    alt: 'Compare with Local Folder: 17 files compared, filters for size differs, missing in S3, only in S3 and identical, and Update S3 and Update Mac buttons.',
-  },
-  {
-    title: 'See what’s filling the bucket.',
-    text: 'A live map of any bucket or folder. It shows the kinds of files inside, their storage classes and the largest ones.',
-    image: overviewShot, width: 850, hue: 'indigo', shift: 0,
-    alt: 'Storage Overview of a whole bucket, 616.68 GB in 356 objects: a treemap of its folders colored by the kinds of files inside, mostly video, next to its storage class and the largest files.',
-  },
-];
-
-// Portrait screens of the iPhone app; the section shows the ones that exist.
-const screens = import.meta.glob<{ default: ImageMetadata }>('../../../docs/media/ios/*.png', { eager: true });
-const phone = [
-  { file: 'home', caption: 'All your buckets', alt: 'The Buckets screen on iPhone: pinned folders, then two buckets as colored cards with their size, number of files and monthly cost.' },
-  { file: 'folder', caption: 'Folders with real thumbnails', alt: 'A campaign folder on iPhone, a grid of colorful product shots and two films.' },
-  { file: 'preview', caption: 'Swipe through what’s inside', alt: 'A picture from the bucket, full screen on iPhone: a lamp, a speaker and a radio on a blue set. Below it are buttons to share it, copy a link, see its details and delete it.' },
-  { file: 'share', caption: 'A link before you’ve sat down', alt: 'Share as Link on iPhone: a QR code, a choice from 15 minutes to 7 days, and a Copy Link button.' },
-  { file: 'insights', caption: 'What it all costs', alt: 'What a bucket costs, on iPhone: $14.07 a month, about $168.85 a year, the price of each folder, and $1.60 for uploads that never finished.' },
-].flatMap((screen) => {
-  const image = screens[`../../../docs/media/ios/${screen.file}.png`]?.default;
-  return image ? [{ ...screen, image }] : [];
-});
-
-// The icon's three cards, holding files from the sample bucket.
-const photos = import.meta.glob<{ default: ImageMetadata }>('../../../docs/demo-assets/studio/*.jpg', { eager: true });
-const card = (name: string) => photos[`../../../docs/demo-assets/studio/aw26-${name}.jpg`].default;
-
-const evidence = [
-  { name: 'Amazon S3', status: 'Tested', note: 'Browsing, the full write round trip, version history and restore pass live tests.' },
-  { name: 'Cloudflare R2', path: '/cloudflare-r2-mac/', status: 'Tested', note: 'Browsing and the full write round trip pass live tests. R2 has no tagging or versioning.' },
-  { name: 'Garage 2.4.1', status: 'Tested', note: 'Browsing and the full write round trip pass live tests.' },
-  { name: 'MinIO, RustFS and SeaweedFS', path: '/minio-mac/', status: 'Tested', note: 'Browsing and the full write round trip pass live tests on each.' },
-  { name: 'Adobe S3Mock', status: 'Tested', note: 'The write round trip passes.' },
-  { name: 'Ceph, Backblaze B2, Wasabi and others', status: 'Not yet tested', note: 'No live result yet.' },
-];
 
 const faq = [
   {
@@ -159,138 +103,33 @@ const data = [
   <main id="main">
     <Take release={release} />
 
-    <section class="section on-pale" id="features" aria-labelledby="jobs-title">
-      <div class="section-head">
-        <h2 id="jobs-title">The S3 jobs a web console makes slow.</h2>
-      </div>
-      <div class="jobs">
-        {jobs.map(({ title, text, image, width, hue, shift, narrow, alt }) => (
-          <article class:list={['job', hue, { narrow }]} style={`--hue: var(--${hue})`}>
-            <div class="job-text">
-              <h3>{title}</h3>
-              <p>{text}</p>
-            </div>
-            <figure class="window" style={shift ? `margin-left: ${shift}px` : undefined}>
-              <Shot src={image} width={width} alt={alt} />
-            </figure>
-          </article>
-        ))}
-      </div>
-      <p class="fine jobs-note">Real Bucketdeck windows. All four are in the free app.</p>
-    </section>
+    <Jobs />
+
+    <Cost />
 
     <Pro />
 
     <Keys />
 
-    <section class="section on-blue" id="phone" aria-labelledby="phone-title">
-      <div class="phone">
-        <div class="section-head">
-          <h2 id="phone-title">{appStoreURL ? 'Your buckets, on iPhone and iPad.' : 'Next stop: iPhone and iPad.'}</h2>
-          <p class="lede">
-            {appStoreURL
-              ? 'Browse, preview, share and see what it costs, in an app made for the phone.'
-              : 'We’re building a native app for both: browse, preview, share and see what it costs. It isn’t out yet. The changelog will say when it is.'}
-          </p>
-          <div class="actions">
-            {appStoreURL ? <a class="button" href={appStoreURL}>Get it on the App Store</a> : <a href="/changelog/">Read the changelog</a>}
-          </div>
-        </div>
-        {phone.length > 0 && (
-          <div class="phones" tabindex="0" role="region" aria-label="Screens of the iPhone app">
-            {phone.map(({ image, caption, alt }) => (
-              <figure>
-                <Shot src={image} width={402} alt={alt} />
-                <figcaption>{caption}</figcaption>
-              </figure>
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
+    <Phones />
 
-    <section class="section on-paper" id="storage" aria-labelledby="storage-title">
-      <div class="split">
-        <div class="split-head">
-          <h2 id="storage-title">Tested, not just “compatible”.</h2>
-          <p class="lede">
-            Pick a service and the endpoint fills in from your region, or enter your own. Sign in with access keys or an AWS
-            CLI profile, including roles and IAM Identity Center.
-          </p>
-          <p><a href={`${docs}/compatibility.md`}>What was tested, and how</a></p>
-        </div>
-        <table class="evidence">
-          <thead class="sr-only"><tr><th scope="col">Service</th><th scope="col">Result</th><th scope="col">Details</th></tr></thead>
-          <tbody>
-            {evidence.map(({ name, path, status, note }) => (
-              <tr>
-                <th scope="row">{path ? <a href={path}>{name}</a> : name}</th>
-                <td class:list={['state', status === 'Tested' ? 'tested' : 'not-yet']}>{status}</td>
-                <td>{note}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <Evidence />
 
-    <section class="section on-pale" id="security" aria-labelledby="security-title">
-      <div class="with-thing">
-        <div class="section-head" style="margin-bottom: 0">
-          <h2 id="security-title">Read-only until you say so.</h2>
-          <p class="lede">
-            Uploads, moves, renames and deletes appear only after you turn on Allow changes for a connection, and Bucketdeck
-            checks the setting again before each change.
-          </p>
-          <p><a href={`${docs}/security.md`}>How Bucketdeck handles your data</a></p>
-        </div>
-        <Image src={lockThing} alt="" width={250} densities={[1, 2]} />
-      </div>
-      <ul class="promises">
-        <li>
-          <h3>Keys stay in Keychain</h3>
-          <p>Connection settings hold only a reference to your credentials. There’s no account, no telemetry and no server of ours.</p>
-        </li>
-        <li>
-          <h3>Updates never delete</h3>
-          <p>Compare sends new and changed files only. A file it replaces on your Mac goes to the Trash.</p>
-        </li>
-        <li>
-          <h3>Open to read</h3>
-          <p>The free app is licensed under the GNU GPL v3. Every release is signed, notarized and published with its SHA-256 checksum. <a href={repo}>Read the source</a>.</p>
-        </li>
-      </ul>
-    </section>
+    <Safety />
 
     <section class="section on-blue" id="tools" aria-labelledby="tools-title">
       <div class="section-head">
         <h2 id="tools-title">Free S3 tools, no app needed.</h2>
         <p class="lede">They run in your browser. What you type or drop on them isn’t sent anywhere.</p>
       </div>
-      <ul class="tool-list">
-        {tools.map(({ path, name, text }) => (
-          <li><a href={path}><strong>{name}</strong><span>{text}</span><ArrowRight size={28} stroke-width={2.2} /></a></li>
-        ))}
-      </ul>
+      <ToolShelf />
     </section>
 
     <section class="section on-paper" id="faq" aria-labelledby="faq-title">
       <Faq title="Questions, answered." items={faq} />
     </section>
 
-    <section class="close" aria-labelledby="get-title">
-      <div class="close-icon">
-        <div class="close-card" style="--card: #ff5c54; --turn: -17deg"><Image src={card('arches')} alt="" width={404} height={610} fit="cover" densities={[1, 2]} /></div>
-        <div class="close-card" style="--card: #ffb31a; --turn: 17deg"><Image src={card('vases')} alt="" width={404} height={610} fit="cover" densities={[1, 2]} /></div>
-        <div class="close-card" style="--card: #7d45f5"><Image src={card('headphones')} alt="" width={404} height={610} fit="cover" densities={[1, 2]} /></div>
-        <div class="close-bucket on-blue">
-        <h2 id="get-title">Get Bucketdeck.</h2>
-        <p class="lede">Nothing you can do in the free app will move into Pro.</p>
-        <a class="button" href={dmg}>Download for macOS</a>
-        <p class="fine brew">Or with Homebrew: <code>brew install <span style="white-space: nowrap">--cask</span> koative/tap/bucketdeck</code></p>
-        </div>
-      </div>
-    </section>
+    <Close />
   </main>
 
   <Footer />

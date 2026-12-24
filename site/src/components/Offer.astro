@@ -1,0 +1,197 @@
+---
+// Pro's room and its lamp, which is the price. The whole offer is one screen, and the light goes on when you walk in.
+import { Picture } from 'astro:assets';
+import Price from './Price.astro';
+import { price } from '../data/pro';
+import { picture } from '../story/pictures';
+interface Props {
+  /** On the Pro page itself this is the top of the page. */
+  page?: boolean;
+}
+const { page = false } = Astro.props;
+const Title = page ? 'h1' : 'h2';
+const set = {
+  alt: '', widths: [560, 800, 1200, 2000], sizes: '(min-width: 900px) and (orientation: landscape) min(66vw, 130svh), min(116vw, 62svh)',
+  formats: ['avif' as const], fallbackFormat: 'webp' as const, quality: 62, loading: page ? 'eager' as const : 'lazy' as const,
+};
+---
+
+<section class="room on-pro" id={page ? undefined : 'pro'} aria-labelledby="pro-title">
+  <div class="offer">
+    <Title id="pro-title">Pro, for when buckets are part of the job.</Title>
+    <div class="lamp">
+      <Picture class="off" src={picture(`price-${price}-off`)} {...set} />
+      <Picture class="on" src={picture(`price-${price}-on`)} {...set} />
+    </div>
+    <Price linked={!page} />
+  </div>
+  <slot />
+</section>
+
+<script>
+  const room = document.querySelector<HTMLElement>('.room')!;
+  const lamp = room.querySelector<HTMLElement>('.lamp')!;
+  const arrive = new IntersectionObserver(
+    ([{ isIntersecting }]) => {
+      if (!isIntersecting) return;
+      arrive.disconnect();
+      // Not before there is something to see, and not never if a picture can't load.
+      Promise.allSettled([...lamp.querySelectorAll('img')].map((image) => image.decode())).then(() => room.toggleAttribute('data-on', true));
+    },
+    // On for who jumps past it, too.
+    { threshold: 0.4, rootMargin: '99999px 0px 0px' },
+  );
+  arrive.observe(lamp);
+</script>
+
+<style>
+  .room {
+    position: relative;
+    overflow: clip;
+    isolation: isolate;
+  }
+
+  /* The room before the light is on */
+  .room::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: var(--pro-off);
+    opacity: 0;
+    content: '';
+  }
+
+  .offer {
+    position: relative;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    min-height: 100svh;
+    padding: 80px var(--gutter) 24px;
+    text-align: center;
+  }
+
+  :is(h1, h2) {
+    z-index: 1;
+    max-width: 12.5em;
+    font-size: clamp(32px, min(10vw, 5.4svh), 84px);
+    line-height: 1;
+  }
+
+  .lamp {
+    --w: min(116vw, 62svh);
+    position: relative;
+    width: var(--w);
+    aspect-ratio: 5 / 4;
+    /* The wall above and the floor below are empty: the words stand on them. */
+    margin: calc(var(--w) * -0.105) calc(50% - var(--w) / 2) calc(var(--w) * -0.105);
+    justify-self: start;
+  }
+
+  .lamp :global(img) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+  }
+
+  .lamp :global(.off) {
+    opacity: 0;
+  }
+
+  .offer :global(.price) {
+    z-index: 1;
+    justify-items: center;
+    gap: clamp(12px, 2svh, 24px);
+  }
+
+  /* The picture says it large. This says it to who can't see the picture. */
+  .offer :global(.price-figure) {
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+    font-size: 1px;
+  }
+
+  .offer :global(.price-text) {
+    max-width: 34em;
+    color: #f3e6ff;
+    font-size: clamp(16px, 1.35vw, 20px);
+    line-height: 1.45;
+  }
+
+  .offer :global(.actions) {
+    justify-content: center;
+  }
+
+  .offer :global(.button) {
+    min-height: 68px;
+    padding-inline: 32px;
+    font-size: 22px;
+  }
+
+  @media (min-width: 900px) and (orientation: landscape) {
+    .offer {
+      justify-items: start;
+      gap: clamp(22px, 4svh, 40px);
+      padding: 88px max(var(--gutter), (100vw - var(--measure)) / 2) 40px;
+      text-align: left;
+    }
+
+    :is(h1, h2) {
+      max-width: min(43vw, 8.2em);
+      font-size: clamp(44px, min(5vw, 9.6svh), 92px);
+    }
+
+    .lamp {
+      --w: min(66vw, 130svh);
+      position: absolute;
+      top: calc(50% + 14px);
+      left: 70.5%;
+      margin: 0;
+      transform: translate(-50%, -50%);
+    }
+
+    .offer :global(.price) {
+      justify-items: start;
+      max-width: min(39vw, 540px);
+    }
+
+    .offer :global(.actions) {
+      justify-content: start;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .room:not([data-on])::before,
+    .room:not([data-on]) :global(.lamp .off) {
+      opacity: 1;
+    }
+
+    .room:not([data-on]) :global(.lamp .on) {
+      opacity: 0;
+    }
+
+    .room[data-on]::before,
+    .room[data-on] :global(.lamp .off) {
+      animation: lamp 0.9s linear reverse;
+    }
+
+    .room[data-on] :global(.lamp .on) {
+      animation: lamp 0.9s linear;
+    }
+
+    :global(:root:has(.room:not([data-on])) .top.on-pro) {
+      background-color: var(--pro-off);
+    }
+  }
+
+  /* A lamp that catches on the second try */
+  @keyframes lamp {
+    0% { opacity: 0; }
+    14% { opacity: 0.72; }
+    30% { opacity: 0.3; }
+    100% { opacity: 1; }
+  }
+</style>
