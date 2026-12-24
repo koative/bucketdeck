@@ -1,0 +1,167 @@
+---
+// The app's shortcuts as the keys they are. They go down under the pointer, and when the visitor presses the real ones.
+import { Image } from 'astro:assets';
+
+const caps = import.meta.glob<{ default: ImageMetadata }>('../assets/set/keys/*.webp', { eager: true });
+const cap = (name: string) => caps[`../assets/set/keys/${name}.webp`].default;
+const shortcuts = [
+  { keys: ['command', 'k'], name: '⌘K', text: 'Go to any bucket, folder or command' },
+  { keys: ['command', 'f'], name: '⌘F', text: 'Find a file, in this folder or the whole bucket' },
+  { keys: ['space'], name: 'Space', text: 'Quick Look at images, videos and documents' },
+  { keys: ['option', 'command', 'i'], name: '⌥⌘I', text: 'Info: size, metadata, tags and versions' },
+  { keys: ['command', 'up'], name: '⌘↑', text: 'Go up, as in Finder' },
+  { keys: ['link'], name: 's3://', text: 'Links open in Bucketdeck from any app' },
+];
+---
+
+<section class="section on-paper" id="mac" aria-labelledby="mac-title">
+  <div class="head">
+    <h2 id="mac-title">Your hands already know it.</h2>
+    <p class="lede">
+      Bucketdeck is SwiftUI, not a web page in a window. Drag files out to Finder, find favorite folders in Spotlight,
+      and build Shortcuts that copy a share link.
+    </p>
+  </div>
+  <ul class="keyboard">
+    {shortcuts.map(({ keys, name, text }) => (
+      <li>
+        <kbd>
+          <span class="sr-only">{name}</span>
+          {keys.map((key, index) => (
+            <span class="cap" data-key={key} style={`--n: ${index}; aspect-ratio: ${cap(key).width} / ${cap(key).height}`}>
+              <Image src={cap(key)} alt="" />
+            </span>
+          ))}
+        </kbd>
+        <p>{text}</p>
+      </li>
+    ))}
+  </ul>
+</section>
+
+<script>
+  const names: Record<string, string> = {
+    MetaLeft: 'command', MetaRight: 'command', AltLeft: 'option', AltRight: 'option',
+    KeyK: 'k', KeyF: 'f', KeyI: 'i', Space: 'space', ArrowUp: 'up',
+  };
+  const caps = [...document.querySelectorAll<HTMLElement>('.cap')];
+  const press = (down: boolean, name?: string) =>
+    caps.forEach((cap) => (!name || cap.dataset.key === name) && cap.toggleAttribute('data-down', down));
+  window.addEventListener('keydown', ({ code }) => names[code] && press(true, names[code]));
+  window.addEventListener('keyup', ({ code }) => {
+    // macOS doesn't say when a letter comes up while Command is held, so Command takes them all with it.
+    if (names[code]) press(false, names[code] === 'command' ? undefined : names[code]);
+  });
+  window.addEventListener('blur', () => press(false));
+</script>
+
+<style>
+  .head {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 24px 60px;
+    align-items: end;
+  }
+
+  h2 {
+    font-size: clamp(42px, 6.6vw, 98px);
+    line-height: 0.96;
+  }
+
+  .keyboard {
+    --h: min(170px, 11.6vw);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: clamp(44px, 5vw, 76px) 20px;
+    margin-top: clamp(56px, 7vw, 110px);
+  }
+
+  li {
+    display: grid;
+    align-content: start;
+    gap: 26px;
+    /* As wide as its keys, so the words wrap under them. */
+    width: min-content;
+  }
+
+  kbd {
+    display: flex;
+    gap: calc(var(--h) * 0.03);
+  }
+
+  .cap {
+    position: relative;
+    height: var(--h);
+  }
+
+  .cap :global(img) {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-origin: 50% 100%;
+    transition: transform 0.28s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+
+  .cap::before {
+    position: absolute;
+    right: -3%;
+    bottom: calc(var(--h) * -0.13);
+    left: -3%;
+    height: 34%;
+    border-radius: 24px;
+    background: rgb(10 29 72 / 0.34);
+    filter: blur(13px);
+    content: '';
+    transition: transform 0.28s, opacity 0.28s;
+  }
+
+  .cap[data-down] :global(img),
+  li:hover .cap :global(img),
+  li:active .cap :global(img) {
+    transform: translateY(calc(var(--h) * 0.075)) scaleY(0.95);
+    transition: transform 0.09s calc(var(--n) * 70ms) ease-out;
+  }
+
+  .cap[data-down] :global(img) {
+    transition-delay: 0s;
+  }
+
+  .cap[data-down]::before,
+  li:hover .cap::before,
+  li:active .cap::before {
+    opacity: 0.8;
+    transform: scale(0.94, 0.6);
+    transition: transform 0.09s calc(var(--n) * 70ms), opacity 0.09s calc(var(--n) * 70ms);
+  }
+
+  li p {
+    max-width: 17em;
+    font: 600 clamp(17px, 1.45vw, 21px) / 1.28 var(--display);
+    letter-spacing: -0.01em;
+  }
+
+  @media (max-width: 900px) {
+    .head {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 734px) {
+    .keyboard {
+      --h: 19.6vw;
+      gap: 40px 10px;
+    }
+
+    li {
+      gap: 18px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cap.cap :global(img),
+    .cap.cap::before {
+      transition: none;
+    }
+  }
+</style>

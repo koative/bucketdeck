@@ -17,8 +17,8 @@ const { linked = false } = Astro.props;
   </p>
   <div class="actions">
     {checkoutURL
-      ? <a class="button" href={checkoutURL}>Buy Bucketdeck Pro</a>
-      : <a class="button" href={dmg}>Download and try Pro</a>}
+      ? <a class="button pro" href={checkoutURL}>Buy Bucketdeck Pro</a>
+      : <a class="button pro" href={dmg}>Download and try Pro</a>}
     {linked && <a href="/pro/">Everything in Pro</a>}
     {!linked && checkoutURL && <a href={dmg}>Download and try it first</a>}
   </div>

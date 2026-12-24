@@ -3,23 +3,16 @@ import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
 import Faq from '../components/Faq.astro';
 import Footer from '../components/Footer.astro';
-import Price from '../components/Price.astro';
+import Keys from '../components/Keys.astro';
+import Pro from '../components/Pro.astro';
 import Shot from '../components/Shot.astro';
-import Story from '../components/Story.astro';
+import Take from '../components/Take.astro';
 import { ArrowRight } from '@lucide/astro';
 import { Image } from 'astro:assets';
-import gridShot from '../../../docs/media/browser-grid.png';
-import gridPhoneShot from '../assets/grid-phone.png';
 import overviewShot from '../../../docs/media/storage-overview.png';
 import restoreShot from '../assets/job-restore.png';
 import shareShot from '../assets/job-share.png';
 import compareShot from '../assets/job-compare.png';
-import costShot from '../../../docs/media/cost-insights.png';
-import costPhoneShot from '../assets/cost-phone.png';
-import quickShareShot from '../assets/pro-quick-share.png';
-import copyShot from '../assets/pro-copy.png';
-import backupsShot from '../assets/pro-backups.png';
-import keysThing from '../assets/story/keys.webp';
 import lockThing from '../assets/story/lock.webp';
 import { dmg, docs, repo, site } from '../data/links';
 import { appStoreURL } from '../data/mobile';
@@ -54,51 +47,9 @@ const jobs = [
   },
   {
     title: 'See what’s filling the bucket.',
-    text: 'The map you just scrolled through, live, for any bucket or folder. It shows the kinds of files inside, their storage classes and the largest ones.',
+    text: 'A live map of any bucket or folder. It shows the kinds of files inside, their storage classes and the largest ones.',
     image: overviewShot, width: 850, hue: 'indigo', shift: 0,
     alt: 'Storage Overview of a whole bucket, 616.68 GB in 356 objects: a treemap of its folders colored by the kinds of files inside, mostly video, next to its storage class and the largest files.',
-  },
-];
-
-const pro = [
-  {
-    title: 'Know what every folder costs.',
-    text: 'Cost Insights prices each folder at your provider’s public rate, finds unfinished uploads and earlier versions, and shows what colder storage would save.',
-    image: costShot, phone: costPhoneShot, width: 760,
-    alt: 'Cost Insights for a sample bucket: $14.07 a month, the price of each folder, 70.3 GB of uploads that never finished costing $1.60 a month, 45.31 GB of earlier versions costing $1.03, and a saving of $9.19 a month from Glacier Instant Retrieval.',
-  },
-  {
-    title: 'Drop a file on the menu bar. Paste its link.',
-    text: 'Quick Share uploads it to your bucket and puts the link on your clipboard, on your own domain or signed to expire.',
-    image: quickShareShot, width: 346,
-    alt: 'The Quick Share menu bar window: a drop area, a button to share the clipboard, and three recently shared files with copy link buttons.',
-  },
-  {
-    title: 'Change providers without a script.',
-    text: 'Copy a folder from Amazon S3 to R2, or from MinIO to anywhere, with its types, metadata and tags.',
-    image: copyShot, width: 540,
-    alt: 'Copying the masters folder to another connection: the connection, the folder, and what to do with files that already exist there.',
-  },
-  {
-    title: 'Back up to storage you own.',
-    text: 'Every hour, day or week, what’s new in a folder on your Mac goes to your bucket. A file you delete here stays there.',
-    image: backupsShot, width: 760,
-    alt: 'The Backups window with three folders on hourly, daily and weekly schedules, each with its last run and the number of files copied.',
-  },
-];
-
-const steps = [
-  {
-    title: 'Try it first.',
-    text: 'Choose any Pro feature in the app and start the trial. When it ends, nothing is charged and the free app keeps working.',
-  },
-  {
-    title: 'Pay once.',
-    text: `${checkoutURL ? 'Pay' : 'The shop isn’t open yet. When it is, you pay'} $${price}, plus tax where it applies, through Stripe. Your license key is on the next page.`,
-  },
-  {
-    title: 'Open your key.',
-    text: 'One click on that page opens it in Bucketdeck. The app checks it on your Mac, so Pro works offline and on every Mac you use yourself.',
   },
 ];
 
@@ -118,15 +69,6 @@ const phone = [
 // The icon's three cards, holding files from the sample bucket.
 const photos = import.meta.glob<{ default: ImageMetadata }>('../../../docs/demo-assets/studio/*.jpg', { eager: true });
 const card = (name: string) => photos[`../../../docs/demo-assets/studio/aw26-${name}.jpg`].default;
-
-const keys = [
-  { caps: ['⌘', 'K'], text: 'Go to any bucket, folder or command' },
-  { caps: ['Space'], text: 'Quick Look at images, videos and documents' },
-  { caps: ['⌘', 'F'], text: 'Find a file, in this folder or the whole bucket' },
-  { caps: ['⌥', '⌘', 'I'], text: 'Info: size, metadata, tags and versions' },
-  { caps: ['⌘', '↑'], text: 'Go up, as in Finder' },
-  { caps: ['s3://'], text: 'Links open in Bucketdeck from any app' },
-];
 
 const evidence = [
   { name: 'Amazon S3', status: 'Tested', note: 'Browsing, the full write round trip, version history and restore pass live tests.' },
@@ -215,22 +157,9 @@ const data = [
   <Header />
 
   <main id="main">
-    <Story release={release} />
+    <Take release={release} />
 
-    <section class="section proof" aria-labelledby="proof-title">
-      <div class="section-head">
-        <h2 id="proof-title">You’ve seen this bucket. Now see the app.</h2>
-        <p class="lede">
-          Every tile above is a file in the sample bucket that comes with Bucketdeck. Open it from the welcome screen and
-          try everything, without an S3 account.
-        </p>
-      </div>
-      <figure class="window">
-        <Shot src={gridShot} width={1360} phone={gridPhoneShot} alt="Bucketdeck in grid view: a design brand’s autumn campaign folder as a grid of large, colorful product shots. A picture of violet headphones is selected, and the Info panel shows its S3 URI, size, storage class, metadata and tags." />
-      </figure>
-    </section>
-
-    <section class="section on-pale" id="features" aria-labelledby="jobs-title" style="padding-top: 0">
+    <section class="section on-pale" id="features" aria-labelledby="jobs-title">
       <div class="section-head">
         <h2 id="jobs-title">The S3 jobs a web console makes slow.</h2>
       </div>
@@ -250,44 +179,9 @@ const data = [
       <p class="fine jobs-note">Real Bucketdeck windows. All four are in the free app.</p>
     </section>
 
-    <section class="section on-deep" id="pro" aria-labelledby="pro-title">
-      <div class="pro-grid">
-        <div class="pro-side">
-          <h2 id="pro-title">Pro, for when buckets are part of the job.</h2>
-          <Price linked />
-        </div>
-        <div class="pro-list">
-          {pro.map(({ title, text, image, phone, width, alt }) => (
-            <article class="pro-item">
-              <h3>{title}</h3>
-              <p>{text}</p>
-              <figure class="window"><Shot src={image} phone={phone} phoneWidth={630} width={width} alt={alt} /></figure>
-            </article>
-          ))}
-        </div>
-      </div>
-      <ol class="promises">
-        {steps.map(({ title, text }) => <li><h3>{title}</h3><p>{text}</p></li>)}
-      </ol>
-    </section>
+    <Pro />
 
-    <section class="section on-paper" id="mac" aria-labelledby="mac-title">
-      <div class="split">
-        <div class="split-head">
-          <h2 id="mac-title">Your hands already know it.</h2>
-          <p class="lede">
-            Bucketdeck is SwiftUI, not a web page in a window. Drag files out to Finder, find favorite folders in Spotlight,
-            and build Shortcuts that copy a share link.
-          </p>
-          <Image class="keys-thing" src={keysThing} alt="" width={460} densities={[1, 2]} />
-        </div>
-        <ul class="keys">
-          {keys.map(({ caps, text }) => (
-            <li><span class="caps">{caps.map((cap) => <kbd>{cap}</kbd>)}</span><span>{text}</span></li>
-          ))}
-        </ul>
-      </div>
-    </section>
+    <Keys />
 
     <section class="section on-blue" id="phone" aria-labelledby="phone-title">
       <div class="phone">

@@ -1,0 +1,446 @@
+---
+// The opening in one take: the bucket with the light on, the same bucket the way S3 shows it, and the app's window,
+// where everything in it lands. Scrolling moves the light (story/take.ts). Without scripts, or with reduced motion,
+// the three shots stand under each other.
+import { getImage, Picture } from 'astro:assets';
+import gridShot from '../../../docs/media/browser-grid.png';
+import gridColumn from '../assets/grid-column.png';
+import alone from '../assets/set/bucket-alone.webp';
+import dark from '../assets/set/bucket-dark.webp';
+import empty from '../assets/set/bucket-empty.webp';
+import lit from '../assets/set/bucket-lit.webp';
+import things from '../assets/set/things.json';
+import atlas from '../assets/set/things.webp';
+import turning from '../assets/set/things-turning.webp';
+import Shot from './Shot.astro';
+import { dmg } from '../data/links';
+import { price } from '../data/pro';
+import { files } from '../story/files';
+
+const { release } = Astro.props as { release: string };
+const count = files.filter((file) => !file.hidden).length;
+const keys = files.filter(({ key, hidden }) => !hidden && things.some(({ name }) => key.includes(`aw26-${name}.`))).map(({ key }) => key).sort();
+const nameOf = (key: string) => key.slice(key.lastIndexOf('/') + 6, key.lastIndexOf('.'));
+// Which thumbnails the two screenshots show, from their top left, as parts of the picture.
+const cells = {
+  wide: { columns: [0.1893, 0.3864, 0.5836], rows: [0.166, 0.4652, 0.7645], w: 0.1786, h: 0.2186 },
+  narrow: { columns: [0.026, 0.3527, 0.6793], rows: [0.166, 0.4652, 0.7645], w: 0.2959, h: 0.2186 },
+};
+const set = { widths: [900, 1300, 2000], sizes: '(orientation: portrait) 155vw, 1150px', formats: ['avif'] as const, fallbackFormat: 'webp' as const, quality: 62 };
+const sheet = async (src: ImageMetadata, width: number, quality: number) => (await getImage({ src, width, format: 'avif', quality })).src;
+// Turning things are on their way somewhere, so they can be softer than things at rest.
+const data = { things, cells, atlas: await sheet(atlas, atlas.width, 58), turning: await sheet(turning, 2880, 45), turningSmall: await sheet(turning, 1920, 45) };
+---
+
+<div class="take" id="story">
+  <div class="stage">
+    <section class="shot one on-blue" aria-labelledby="hero-title">
+      <div class="light"><div class="lens">
+        <Picture class="set empty" src={empty} alt="" loading="eager" fetchpriority="high" {...set} formats={[...set.formats]} />
+        <Picture class="set lit" src={lit} alt="" loading="eager" {...set} formats={[...set.formats]} />
+      </div></div>
+      <div class="words">
+        <h1 id="hero-title">The S3 browser for people who live in buckets.</h1>
+        <p class="lede">
+          Browse, preview, share and restore files in Amazon S3, Cloudflare R2, MinIO and other S3‑compatible storage. A
+          native Mac app that stays read-only until you allow changes.
+        </p>
+        <div class="actions">
+          <a class="button" href={dmg}>Download for macOS</a>
+          <a class="button pro" href="#pro">Pro, ${price} once</a>
+        </div>
+        <p class="fine">{release} · Free · Open source, except Pro · macOS 26 or later · Signed and notarized</p>
+      </div>
+    </section>
+
+    <section class="shot two on-deep" aria-labelledby="keys-title">
+      <Picture class="set dark" src={dark} alt="" loading="eager" fetchpriority="low" {...set} formats={[...set.formats]} />
+      <div class="words">
+        <h2 id="keys-title">S3 only knows keys.</h2>
+        <p class="lede">
+          This bucket has {count} of them. No folders, no pictures, and nothing to say which one the client is waiting for.
+        </p>
+        <ol class="names">
+          {keys.map((key) => <li data-thing={nameOf(key)}><code>{key}</code></li>)}
+        </ol>
+      </div>
+    </section>
+
+    <section class="shot three on-blue" aria-labelledby="light-title">
+      <div class="words">
+        <h2 id="light-title">Bucketdeck turns the light on.</h2>
+        <p class="lede">
+          The same {count} files, in folders. Photos and videos get thumbnails, and everything else opens in Quick Look
+          with the space bar, straight from the bucket.
+        </p>
+      </div>
+      <figure class="window">
+        <div class="pane"><Shot src={gridShot} width={1360} phone={gridColumn} phoneWidth={820} phoneAt="(orientation: portrait)" alt="Bucketdeck in grid view: a design brand’s autumn campaign folder as a grid of large, colorful product shots. A picture of violet headphones is selected, and the Info panel shows its S3 URI, size, storage class, metadata and tags." /></div>
+      </figure>
+    </section>
+
+    <Picture class="set alone" src={alone} alt="" loading="eager" fetchpriority="low" {...set} formats={[...set.formats]} />
+    <canvas aria-hidden="true"></canvas>
+  </div>
+</div>
+
+<script type="application/json" id="take-data" is:inline set:html={JSON.stringify(data)} />
+<script>
+  import { direct } from '../story/take';
+
+  direct(document.querySelector<HTMLElement>('.take')!, JSON.parse(document.getElementById('take-data')!.textContent!));
+</script>
+
+<style>
+  .take {
+    --s: calc((100svh - 104px) * 1.395);
+    --foot: 20px;
+    /* The bucket fills 58% of its picture's width, a little right of the middle. */
+    --edge: max(var(--gutter), (100vw - var(--measure)) / 2);
+    --cx: calc(100vw - max(var(--gutter), var(--edge) * 0.5) - var(--s) * 0.29);
+    --left: min(46vw, 740px);
+  }
+
+  .shot {
+    position: relative;
+    overflow: hidden;
+    min-height: 100svh;
+  }
+
+  .set {
+    position: absolute;
+    bottom: calc(var(--foot) - var(--s) * 0.144);
+    left: calc(var(--cx) - var(--s) * 0.5);
+    width: var(--s);
+    max-width: none;
+    height: var(--s);
+  }
+
+  .words {
+    position: relative;
+    display: grid;
+    justify-items: start;
+    box-sizing: content-box;
+    width: var(--left);
+    padding: clamp(96px, 16svh, 190px) var(--edge) 60px;
+  }
+
+  h1 {
+    font-size: clamp(44px, min(6.1vw, 10.6svh), 100px);
+    line-height: 0.95;
+    letter-spacing: -0.035em;
+  }
+
+  h2 {
+    font-size: clamp(38px, min(5.4vw, 9.4svh), 88px);
+    line-height: 0.97;
+    letter-spacing: -0.03em;
+  }
+
+  .lede {
+    max-width: 27em;
+    margin-top: clamp(18px, 3svh, 30px);
+  }
+
+  .actions {
+    gap: 14px;
+    margin-top: clamp(22px, 3.6svh, 36px);
+  }
+
+  .one .fine {
+    margin-top: clamp(16px, 2.4svh, 26px);
+  }
+
+  .names {
+    display: grid;
+    gap: clamp(1px, 0.55svh, 7px);
+    margin-top: clamp(20px, 3.6svh, 40px);
+    color: #9db4ea;
+    font-size: clamp(12.5px, 1.05vw, 15px);
+    line-height: 1.5;
+  }
+
+  .names li {
+    transition: color 0.25s, transform 0.35s var(--out);
+  }
+
+  .names li[data-on] {
+    color: #fff;
+  }
+
+  .three .words {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 27em);
+    align-items: end;
+    gap: 18px 48px;
+    width: auto;
+    padding-block: clamp(84px, 12svh, 120px) 0;
+  }
+
+  .three .lede {
+    margin: 0 0 0.3em;
+  }
+
+  .three h2 {
+    font-size: clamp(38px, min(5vw, 9svh), 76px);
+  }
+
+  .window {
+    position: relative;
+    width: min(100% - 2 * var(--gutter), 1200px, (100svh - 250px) * 1.6);
+    min-width: min(100% - 2 * var(--gutter), 760px);
+    margin: clamp(26px, 4svh, 44px) auto 0;
+  }
+
+  .pane {
+    position: relative;
+  }
+
+  .window :global(img) {
+    width: 100%;
+  }
+
+  canvas,
+  .set.alone {
+    display: none;
+  }
+
+  @media (orientation: portrait) {
+    .take {
+      --top: calc(312px + 34.2vw);
+      --s: max(150vw, min(155vw, (100svh - var(--top) - 16px) * 1.395));
+      --cx: 50vw;
+      --left: 100%;
+    }
+
+    .set {
+      top: calc(var(--top) - var(--s) * 0.13);
+      bottom: auto;
+    }
+
+    .words {
+      box-sizing: border-box;
+      padding: 76px var(--gutter) 0;
+    }
+
+    h1 {
+      max-width: 9em;
+      font-size: clamp(38px, 11.4vw, 88px);
+    }
+
+    .lede,
+    .names {
+      margin-top: 14px;
+    }
+
+    .lede {
+      font-size: clamp(16px, 2.4vw, 21px);
+      line-height: 1.42;
+    }
+
+    .actions {
+      flex-wrap: nowrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .one .fine {
+      margin-top: 14px;
+      font-size: 12.5px;
+      line-height: 1.4;
+    }
+
+    .three .words {
+      grid-template-columns: minmax(0, 1fr);
+      padding-block: 88px 0;
+    }
+
+    /* The window's middle, from edge to edge. */
+    .window {
+      width: 100%;
+      min-width: 0;
+    }
+
+    .window :global(img) {
+      filter: none;
+    }
+  }
+
+  @media (max-width: 734px) {
+    .actions .button {
+      min-height: 56px;
+      padding-inline: 15px;
+      font-size: 16px;
+    }
+  }
+
+  /* Standing still, the third shot needs a floor, and a phone's list of keys goes over the bucket, not across it. */
+  .three {
+    padding-bottom: clamp(56px, 7vw, 110px);
+  }
+
+  @media (orientation: portrait) and (prefers-reduced-motion: reduce), (orientation: portrait) and (scripting: none) {
+    .two {
+      display: grid;
+      align-content: start;
+    }
+
+    .two :global(picture) {
+      position: relative;
+      order: 1;
+      height: calc(var(--s) * 0.76);
+    }
+
+    .two .set {
+      top: calc(var(--s) * -0.1);
+    }
+
+    .two .words {
+      z-index: 1;
+    }
+  }
+
+  /* The take itself */
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .take {
+      height: 680svh;
+    }
+
+    .stage {
+      position: sticky;
+      top: 0;
+      overflow: hidden;
+      height: 100lvh;
+      background: var(--deep);
+    }
+
+    .shot {
+      position: static;
+      overflow: visible;
+      min-height: 0;
+      padding: 0;
+      background: none;
+    }
+
+    .stage :is(.words, .light, .lens, canvas) {
+      position: absolute;
+      inset: 0;
+    }
+
+    .stage .words {
+      z-index: 4;
+      bottom: auto;
+    }
+
+    .stage .set {
+      transform-origin: 0 0;
+    }
+
+    /* The hole in the dark. Its size and place are transforms, and the set in it is held still by the opposite ones. */
+    .light {
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    .lens {
+      background: var(--blue);
+      transform-origin: 0 0;
+    }
+
+    .stage .set.lit {
+      opacity: 0;
+    }
+
+    .lens :global(picture) {
+      opacity: var(--paper, 1);
+    }
+
+    .stage canvas {
+      z-index: 3;
+      display: block;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* In front of the window: the glass lets it through. */
+    .stage .set.alone {
+      z-index: 2;
+      display: block;
+      visibility: hidden;
+    }
+
+    /* The keys run past the one in the light where there's no room for all of them. */
+    .names {
+      --lines: 14;
+      overflow: hidden;
+      height: calc(var(--lines) * 1.5em);
+      grid-auto-rows: 1.5em;
+      gap: 0;
+    }
+
+    .names li {
+      transform: translateY(calc(clamp(0, var(--at, 0) - 2, 14 - var(--lines)) * -100%));
+    }
+
+    :is(.two, .three) .words {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .stage .window {
+      position: absolute;
+      z-index: 2;
+      right: 0;
+      left: 0;
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (max-height: 800px) {
+    .names {
+      --lines: 8;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (orientation: portrait) {
+    .names {
+      --lines: 5;
+    }
+
+    /* The window goes between the heading and the text. */
+    .stage .three .words {
+      gap: 0;
+      padding-top: clamp(84px, 14svh, 150px);
+    }
+
+    .three .lede {
+      margin-top: calc(var(--window, 60svh) + 42px);
+    }
+
+    .stage .window {
+      overflow: hidden;
+      max-height: calc(100svh - 330px);
+      margin-top: 20px;
+    }
+  }
+</style>
+
+<style is:global>
+  .take .light.iris {
+    right: auto;
+    bottom: auto;
+    width: 1000px;
+    height: 1000px;
+    transform-origin: 0 0;
+    -webkit-mask-image: radial-gradient(closest-side, #000 58%, rgb(0 0 0 / 0.72) 72%, rgb(0 0 0 / 0.24) 87%, transparent);
+    mask-image: radial-gradient(closest-side, #000 58%, rgb(0 0 0 / 0.72) 72%, rgb(0 0 0 / 0.24) 87%, transparent);
+  }
+
+  /* A thumbnail stays dark until its picture has landed in it. */
+  .take .cell {
+    position: absolute;
+    border-radius: 3.2% / 4.2%;
+    background: rgb(18 18 21 / 0.9);
+  }
+</style>

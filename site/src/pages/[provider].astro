@@ -6,7 +6,7 @@ import Faq from '../components/Faq.astro';
 import Footer from '../components/Footer.astro';
 import Shot from '../components/Shot.astro';
 import gridShot from '../../../docs/media/browser-grid.png';
-import gridPhoneShot from '../assets/grid-phone.png';
+import gridColumn from '../assets/grid-column.png';
 import { dmg, docs } from '../data/links';
 import { money, monthly } from '../data/monthly';
 import { services } from '../data/prices';
@@ -74,7 +74,7 @@ const others = providers.filter((other) => other !== provider);
         </p>
       </div>
       <figure class="window">
-        <Shot src={gridShot} width={1360} phone={gridPhoneShot} alt="Bucketdeck in grid view: a design brand’s campaign folder as a grid of large, colorful product shots. A picture of violet headphones is selected, and the Info panel shows its S3 URI, size, storage class, metadata and tags." />
+        <Shot src={gridShot} width={1360} phone={gridColumn} alt="Bucketdeck in grid view: a design brand’s campaign folder as a grid of large, colorful product shots. A picture of violet headphones is selected, and the Info panel shows its S3 URI, size, storage class, metadata and tags." />
       </figure>
     </section>
 

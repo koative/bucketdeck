@@ -9,16 +9,18 @@ interface Props {
   /** A crop for phones, where a whole window would be too small to read. */
   phone?: ImageMetadata;
   phoneWidth?: number;
+  /** Where the crop takes over. */
+  phoneAt?: string;
   eager?: boolean;
 }
-const { src, width, alt, phone, phoneWidth = 690, eager = false } = Astro.props;
+const { src, width, alt, phone, phoneWidth = 690, phoneAt = '(max-width: 734px)', eager = false } = Astro.props;
 const webp = (src: ImageMetadata, width: number) =>
   getImage({ src, format: 'webp', width, densities: [1, 2], quality: 88 });
 const [image, crop] = await Promise.all([webp(src, width), phone && webp(phone, phoneWidth)]);
 ---
 
 <picture>
-  {crop && <source media="(max-width: 734px)" srcset={crop.srcSet.attribute} width={crop.attributes.width} height={crop.attributes.height} />}
+  {crop && <source media={phoneAt} srcset={crop.srcSet.attribute} width={crop.attributes.width} height={crop.attributes.height} />}
   <img
     src={image.src}
     srcset={image.srcSet.attribute}

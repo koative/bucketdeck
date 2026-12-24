@@ -1,6 +1,7 @@
 ---
 import Mark from './Mark.astro';
 import { dmg, repo } from '../data/links';
+import { price } from '../data/pro';
 /** The iPhone app opens the plain pages. App Review doesn't let it lead to a page that sells Pro another way. */
 interface Props {
   plain?: boolean;
@@ -10,20 +11,39 @@ const links = [
   ['Features', '/#features'],
   ['Tools', '/tools/'],
   ['GitHub', repo],
-  ['Pro', '/pro/'],
 ];
+const current = (href: string) => (href === Astro.url.pathname ? 'page' : undefined);
 ---
 
-<header class="lid">
-  <div class="lid-inner">
-    <a class="brand" href="/" style="color: var(--blue-press)"><Mark /> <span>Bucketdeck</span></a>
+<header class="top on-blue">
+  <div class="top-inner">
+    <a class="brand" href="/"><Mark /> <span>Bucketdeck</span></a>
     {!plain && (
       <>
         <nav aria-label="Main">
-          {links.map(([title, href]) => <a class:list={{ pro: title === 'Pro' }} href={href} aria-current={href === Astro.url.pathname ? 'page' : undefined}>{title}</a>)}
+          {links.map(([title, href]) => <a href={href} aria-current={current(href)}>{title}</a>)}
+          <a class="button small pro" href="/pro/" aria-current={current('/pro/')}>Pro ${price}</a>
         </nav>
         <a class="button small" href={dmg}>Download</a>
       </>
     )}
   </div>
 </header>
+
+<script>
+  // The bar takes the ground of the section under it.
+  const bar = document.querySelector<HTMLElement>('.top')!;
+  const grounds = ['on-blue', 'on-deep', 'on-pro', 'on-pale', 'on-paper'];
+  const watch = new IntersectionObserver(
+    (entries) => {
+      for (const { isIntersecting, target } of entries) {
+        if (!isIntersecting) continue;
+        bar.toggleAttribute('data-clear', target.matches('.take'));
+        bar.classList.remove(...grounds);
+        bar.classList.add(grounds.find((ground) => target.classList.contains(ground)) ?? (target.matches('.take') ? 'on-blue' : 'on-pale'));
+      }
+    },
+    { rootMargin: '0px 0px -97% 0px' },
+  );
+  document.querySelectorAll('main > *, .footer').forEach((section) => watch.observe(section));
+</script>
