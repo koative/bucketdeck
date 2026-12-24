@@ -17,13 +17,22 @@ import Footer from '../components/Footer.astro';
 </Layout>
 
 <style>
-  /* The bucket lies on the footer. */
   main :global(.page-head) {
     min-height: 78svh;
   }
 
+  /* The bucket lies further back than what fell out of it, so they need a floor, and a shadow each. */
   main :global(.head-thing) {
-    margin: 0 0 -8px;
+    margin-bottom: clamp(26px, 3.4vw, 48px);
+  }
+
+  main :global(.prop.tipped::after) {
+    inset: 0 0 -3%;
+    height: auto;
+    border-radius: 0;
+    background:
+      radial-gradient(34% 4% at 60% 84.5%, rgb(6 14 50 / 0.55), transparent),
+      radial-gradient(13% 3% at 90% 96%, rgb(6 14 50 / 0.6), transparent);
   }
 
   @media (max-width: 1200px) {
