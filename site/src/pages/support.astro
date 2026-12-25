@@ -5,7 +5,8 @@ import PageHead from '../components/PageHead.astro';
 import Footer from '../components/Footer.astro';
 import { breadcrumbs } from '../data/structured';
 import { docs, repo } from '../data/links';
-import { supportEmail } from '../data/pro';
+import { appStoreURL } from '../data/mobile';
+import { checkoutURL, supportEmail } from '../data/pro';
 ---
 
 <Layout title="Bucketdeck Support" description="How to reach the people who make Bucketdeck, and what to check when a connection to your S3 storage fails." data={[breadcrumbs([{ name: 'Support', path: '/support/' }])]}>
@@ -34,10 +35,20 @@ import { supportEmail } from '../data/pro';
       <h2>Looking around without an account</h2>
       <p>Choose Explore Sample Files on the first screen. The samples stay on your device, and you can change or delete them.</p>
 
+      {checkoutURL && supportEmail && (
+        <>
+          <h2>Pro on the Mac</h2>
+          <p>
+            Lost your key? Write to <a href={`mailto:${supportEmail}`}>{supportEmail}</a> from the address you paid with. Paste
+            the key in Settings, under Pro.
+          </p>
+        </>
+      )}
+
       <h2>Pro on iPhone and iPad</h2>
       <p>
-        Pro is bought in the App Store. If it’s missing on a new device, open Settings, choose Bucketdeck Pro and tap Restore
-        Purchase. Apple handles refunds at <a href="https://reportaproblem.apple.com/">reportaproblem.apple.com</a>.
+        {appStoreURL ? 'Pro is' : 'The app for iPhone and iPad isn’t out yet. When it is, Pro will be'} bought in the App Store.
+        If it’s missing on a new device, open Settings, choose Bucketdeck Pro and tap Restore Purchase. Apple handles refunds at <a href="https://reportaproblem.apple.com/">reportaproblem.apple.com</a>.
       </p>
     </div>
   </main>
