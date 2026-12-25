@@ -49,7 +49,8 @@ const endpoints = [
         </div>
       ))}
     </dl>
-    <p><a id="open" href={forms.uri}>Open it in Bucketdeck</a>, if you have the Mac app.</p>
+    {/* Not a link: Google Analytics records the address of a clicked link, and this one is what the visitor typed. */}
+    <p><button class="button small quiet" type="button" id="open">Open in Bucketdeck</button> if you have the Mac app.</p>
   </form>
 
   <h2>Which one do I need?</h2>
@@ -92,10 +93,12 @@ const endpoints = [
     const scheme = endpoint.value.startsWith('http://') || /^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? 'http' : read.scheme;
     const forms = writeAddress({ ...read, scheme }, host);
     for (const id of ['uri', 'arn', 'virtualHosted', 'pathStyle', 'console', 'command'] as const) put(id, forms[id]);
-    field<HTMLAnchorElement>('open').href = forms.uri;
   }
   address.addEventListener('input', () => update(true));
   endpoint.addEventListener('input', () => update(false));
+  field('open').addEventListener('click', () => {
+    location.href = field('uri').textContent;
+  });
   field('converter').addEventListener('submit', (event) => event.preventDefault());
   update(true);
 </script>
