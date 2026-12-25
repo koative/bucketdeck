@@ -41,11 +41,29 @@ const shareImage = new URL(`/og/${noindex ? 'home' : name}.png`, Astro.site).hre
     <link rel="alternate" type="application/rss+xml" title="Bucketdeck changelog" href="/changelog.xml" />
     <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
     {data.length > 0 && <script type="application/ld+json" is:inline set:html={JSON.stringify(data).replaceAll('<', '\\u003c')} />}
+    {/* Google Analytics. There is no consent banner, so it sets no cookies where the law asks for one: EEA, UK, Switzerland.
+        Google's file is large, so it loads once the page is done. */}
+    {analytics && import.meta.env.PROD && (
+      <script is:inline>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
+        gtag('consent', 'default', { analytics_storage: 'denied', region: ['AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IE','IT','LV','LT','LU','MT','NL','PL','PT','RO','SK','SI','ES','SE','IS','LI','NO','GB','CH'] });
+        gtag('js', new Date());
+        gtag('config', 'G-3WTEGEBW36', { allow_google_signals: false, allow_ad_personalization_signals: false });
+        addEventListener('load', () => {
+          const add = () => {
+            const script = document.createElement('script');
+            script.src = 'https://www.googletagmanager.com/gtag/js?id=G-3WTEGEBW36';
+            document.head.append(script);
+          };
+          'requestIdleCallback' in window ? requestIdleCallback(add, { timeout: 4000 }) : setTimeout(add, 1000);
+        });
+      </script>
+    )}
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <slot />
-    {/* 100% privacy-first analytics */}
-    {analytics && <script async is:inline src="https://scripts.simpleanalyticscdn.com/latest.js"></script>}
   </body>
 </html>
