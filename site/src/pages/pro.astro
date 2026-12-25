@@ -15,7 +15,7 @@ import copyShot from '../assets/pro-copy.png';
 import backupsShot from '../assets/pro-backups.png';
 import { docs, site } from '../data/links';
 import { amazonRegions } from '../data/prices';
-import { checkoutURL, price, trialDays } from '../data/pro';
+import { checkoutURL, price, supportEmail, trialDays } from '../data/pro';
 import { breadcrumbs, faqPage } from '../data/structured';
 
 const features = [
@@ -96,6 +96,10 @@ const terms = [
 ];
 
 const faq = [
+  ...(checkoutURL ? [{
+    q: 'How do I get my license?',
+    a: `The page after the payment shows your key and a button that opens it in Bucketdeck. Save it: it isn’t on your receipt.${supportEmail ? ` If you lose it, write to ${supportEmail} from the address you paid with.` : ''}`,
+  }] : []),
   {
     q: 'What happens when the trial ends?',
     a: 'The four Pro features stop: scheduled backups pause and Quick Share stops uploading. Your settings, your files and links you already shared stay as they are, and the free app keeps working.',
