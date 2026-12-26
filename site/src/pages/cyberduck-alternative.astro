@@ -1,0 +1,84 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import PageHead from '../components/PageHead.astro';
+import Footer from '../components/Footer.astro';
+import Shot from '../components/Shot.astro';
+import gridShot from '../../../docs/media/browser-grid.png';
+import gridColumn from '../assets/grid-column.png';
+import { dmg } from '../data/links';
+import { breadcrumbs } from '../data/structured';
+
+// Every line about Cyberduck and Mountain Duck is from cyberduck.io and docs.cyberduck.io on this day. Check again before changing them.
+const checked = 'December 26, 2026';
+---
+
+<Layout
+  title="A Cyberduck Alternative for S3 on the Mac | Bucketdeck"
+  description="Use Cyberduck mostly for S3 or R2? Bucketdeck is a native Mac app for buckets: Quick Look, versions, share links and read-only until you allow changes."
+  data={[breadcrumbs([{ name: 'Cyberduck alternative', path: '/cyberduck-alternative/' }])]}
+>
+  <Header />
+  <main id="main">
+    <PageHead title="A Cyberduck alternative, if your files live in buckets." thing="scales" height={290}>
+      <nav slot="crumbs" aria-label="Breadcrumb"><ol class="crumbs"><li><a href="/">Bucketdeck</a></li><li aria-current="page">Cyberduck alternative</li></ol></nav>
+      <p class="lede">
+        Cyberduck is a free, open-source browser for many kinds of servers. Bucketdeck does one kind, S3 and S3-compatible storage, as a
+        native Mac app.
+      </p>
+      <div class="actions"><a class="button" href={dmg}>Download for macOS</a></div>
+    </PageHead>
+
+    <section class="section on-paper">
+      <div class="facts">
+        <div>
+          <h2>Stay with Cyberduck if</h2>
+          <p>You need FTP, SFTP, WebDAV, OneDrive, Google Drive or Dropbox, or you work on Windows. Bucketdeck does none of these.</p>
+        </div>
+        <div>
+          <h2>Try Bucketdeck if</h2>
+          <p>
+            Your work is in Amazon S3, Cloudflare R2, Backblaze B2, Wasabi or another S3-compatible service and you want Quick Look, file
+            versions, share links with a QR code and one-way sync. Every connection is read-only until you allow changes. It needs macOS 26
+            or later.
+          </p>
+        </div>
+        <div>
+          <h2>Looking for a Mountain Duck alternative?</h2>
+          <p>
+            Bucketdeck does not mount buckets in Finder. If you need a drive in Finder, use a mounting app instead, such as Mountain Duck from
+            the makers of Cyberduck.
+          </p>
+        </div>
+      </div>
+      <p class="fine">What this page says about Cyberduck was checked on cyberduck.io on {checked}.</p>
+    </section>
+
+    <section class="section on-blue" aria-labelledby="app-title">
+      <div class="section-head">
+        <h2 id="app-title">What you get.</h2>
+        <p class="lede">
+          Thumbnails and Quick Look, search across the whole bucket, metadata you can edit, links that expire, and a map of what takes up
+          the space. Free, and open source except for Pro. <a href="/#features">See the features</a> and <a href="/pro/">what Pro adds</a>
+        </p>
+      </div>
+      <figure class="window">
+        <Shot src={gridShot} width={1360} phone={gridColumn} alt="Bucketdeck in grid view: a design brand’s campaign folder as a grid of large, colorful product shots. A picture of violet headphones is selected, and the Info panel shows its S3 URI, size, storage class, metadata and tags." />
+      </figure>
+    </section>
+  </main>
+  <Footer />
+</Layout>
+
+<style>
+  .facts h2 {
+    font: 700 23px/1.2 var(--display);
+    letter-spacing: var(--track);
+  }
+  .facts p {
+    color: var(--ink-2);
+  }
+  .fine {
+    margin-top: 40px;
+  }
+</style>
