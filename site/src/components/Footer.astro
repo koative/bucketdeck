@@ -39,6 +39,7 @@ const { plain = false } = Astro.props;
         </nav>
         <nav aria-label="Comparisons">
           <h2>Compared with</h2>
+          <a href="/cyberduck-alternative/">Cyberduck</a>
           {alternatives.map(({ slug, name }) => <a href={`/${slug}/`}>{name}</a>)}
         </nav>
       </>

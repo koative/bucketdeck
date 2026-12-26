@@ -59,6 +59,7 @@ const others = alternatives.filter((other) => other !== alternative);
     <section class="section on-deep" aria-labelledby="others-title">
       <div class="section-head"><h2 id="others-title">Looking at others too?</h2></div>
       <ul class="tool-list">
+        <li><a href="/cyberduck-alternative/"><strong>Bucketdeck or Cyberduck</strong><span>Free and open source, for many kinds of servers</span><ArrowRight size={28} stroke-width={2.2} /></a></li>
         {others.map((other) => <li><a href={`/${other.slug}/`}><strong>Bucketdeck or {other.name}</strong><span>{other.rows[0][2]}</span><ArrowRight size={28} stroke-width={2.2} /></a></li>)}
       </ul>
     </section>

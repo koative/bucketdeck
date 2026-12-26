@@ -23,6 +23,7 @@ import { supportEmail } from '../data/pro';
     <section class="section on-paper" id="license" hidden aria-label="License key">
       <div class="license">
         <Code id="key" title="License key" text="" />
+        <p><a id="mail">Email this key to yourself</a></p>
         <p>
           Keep it in your password manager: it works on every Mac you use yourself, and it isn’t on your receipt.{' '}
           {supportEmail && <>If you lose it, write to <a href={`mailto:${supportEmail}`}>{supportEmail}</a> from the address you paid with.</>}
@@ -43,7 +44,7 @@ import { supportEmail } from '../data/pro';
 
 <script>
   import { shop } from '../data/links';
-  import { readOrder, type Order } from '../tools/order';
+  import { keyMail, readOrder, type Order } from '../tools/order';
   import { field } from '../tools/page';
 
   const place = new URL(location.href);
@@ -88,6 +89,7 @@ import { supportEmail } from '../data/pro';
     say('Your license is ready. Open it in Bucketdeck, or copy the key below.');
     field('key').textContent = order.key;
     open.setAttribute('href', `bucketdeck://license/${order.key}`);
+    field('mail').setAttribute('href', keyMail(order.key));
     if (retrying) open.focus();
   }
   again.addEventListener('click', look);

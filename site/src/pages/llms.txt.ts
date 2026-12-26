@@ -7,7 +7,7 @@ const list = (paths: typeof pages) => paths.map(({ path, name, text }) => `- [${
 export const GET = () => {
   const about = pages.filter(({ path }) => ['/', '/pro/', '/changelog/', '/privacy/', '/terms/'].includes(path));
   const apps = pages.filter(({ name }) => name.startsWith('Bucketdeck for '));
-  const comparisons = pages.filter(({ name }) => name.startsWith('Bucketdeck or '));
+  const comparisons = pages.filter(({ path }) => path.endsWith('-alternative/'));
   const tools = pages.filter((page) => ![about, apps, comparisons].some((group) => group.includes(page)));
   return new Response(`# Bucketdeck
 

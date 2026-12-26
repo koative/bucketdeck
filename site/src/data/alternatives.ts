@@ -25,40 +25,6 @@ const license = 'GPL-3.0, except Pro';
 
 export const alternatives: Alternative[] = [
   {
-    slug: 'cyberduck-alternative',
-    name: 'Cyberduck',
-    description: 'Bucketdeck and Cyberduck side by side for S3 on a Mac: price, license, macOS versions, expiring links and old versions, and when Cyberduck is the better pick.',
-    lede: 'Both are free and open source. Cyberduck connects to almost anything. Bucketdeck does S3 and nothing else.',
-    rows: [
-      ['Price', cost, 'Free. A donation turns off the donation prompt'],
-      ['License', license, 'GPL-3.0'],
-      ['Runs on', needs, 'macOS 10.13 or later, and Windows'],
-      ['Connects to', opens, 'FTP, SFTP, WebDAV, SMB, S3, Backblaze B2, Azure, Google Drive, Dropbox and more'],
-      ['Previews', 'Thumbnails in the grid, and Quick Look', 'Quick Look'],
-      ['Links that expire', '15 minutes to 7 days, with a QR code', 'An hour, a day, a week or a month'],
-      ['Old versions', 'Lists deleted files, shows a folder as it was on a date, restores', 'Lists the versions of a file and reverts to one'],
-    ],
-    theirs: [
-      'You also use FTP, SFTP, WebDAV or a cloud drive.',
-      'Your Mac runs something older than macOS 26, or you need the same app on Windows.',
-      'You sign in to AWS with the browser or an OpenID Connect provider.',
-    ],
-    ours: [
-      'Your buckets hold pictures and video, and you want to see them before you open them.',
-      'You want a connection that can’t change anything until you allow it.',
-      'You want to know which folders fill the bucket.',
-    ],
-    faq: [
-      { q: 'Can I use both?', a: 'Yes. Both talk to the same bucket directly, and neither keeps anything in it for itself. The same access key works in both.' },
-      { q: 'Does Bucketdeck import Cyberduck bookmarks?', a: 'No. Add the connection again with its endpoint, region and keys. Bucketdeck can also use a named profile from the AWS CLI.' },
-      { q: 'Can Bucketdeck do SFTP?', a: 'No, and it isn’t planned. Keep Cyberduck for that.' },
-    ],
-    sources: [
-      { name: 'Cyberduck downloads', url: 'https://cyberduck.io/download/' },
-      { name: 'Cyberduck’s S3 documentation', url: 'https://docs.cyberduck.io/protocols/s3/' },
-    ],
-  },
-  {
     slug: 'transmit-alternative',
     name: 'Transmit',
     description: 'Bucketdeck and Transmit 5 compared for S3 on a Mac: what each costs, which macOS it needs, what it connects to, and when Transmit is worth its price.',
