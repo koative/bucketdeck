@@ -35,6 +35,12 @@ import { checkoutURL, price, supportEmail, trialDays } from '../data/pro';
         If Pro isn’t for you, ask within 14 days of buying it and you get your money back. You don’t have to say why. This
         comes on top of any rights the law where you live gives you.
       </p>
+      {supportEmail && (
+        <p>
+          To ask for one, write to <a href={`mailto:${supportEmail}`}>{supportEmail}</a> from the address you paid with. The
+          order number on your receipt helps us find your payment.
+        </p>
+      )}
 
       <h2>The free app and its source</h2>
       <p>

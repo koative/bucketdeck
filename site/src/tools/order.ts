@@ -40,3 +40,10 @@ export async function readOrder(
     return { state: 'problem' };
   }
 }
+
+/** A draft in the buyer's own mail app, with no recipient: the key goes only where they send it. */
+export function keyMail(key: string) {
+  const subject = 'My Bucketdeck Pro license key';
+  const body = `${key}\n\nTo enter it, open Bucketdeck, choose Settings, then Pro, and paste the key. It works on every Mac you use yourself.\n\nhttps://bucketdeck.com/support/\n`;
+  return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}

@@ -6,7 +6,7 @@ import { ETagHasher, MiB, partSizes, readETag } from './etag';
 import { lifecycle, lifecycleNote, lifecycleProblem } from './lifecycle';
 import { hex, MD5 } from './md5';
 import { bucketProblem, folderPrefix } from './names';
-import { readOrder } from './order';
+import { keyMail, readOrder } from './order';
 import { policy } from './policy';
 import { duration, readPresigned } from './presigned';
 
@@ -229,5 +229,11 @@ describe('orders', () => {
     [new TypeError('offline'), 'problem'],
   ] as const)('%p', async (reply, state) => {
     expect((await look(reply)).order.state).toBe(state);
+  });
+  test('the key can be mailed to yourself, and to nobody else', () => {
+    const mail = new URL(keyMail(key));
+    expect([mail.protocol, mail.pathname]).toEqual(['mailto:', '']);
+    expect(mail.searchParams.get('body')).toStartWith(`${key}\n\nTo enter it`);
+    expect(mail.searchParams.get('subject')).toBe('My Bucketdeck Pro license key');
   });
 });

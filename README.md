@@ -65,7 +65,7 @@ The screenshots show the app with the sample files that come with it. The brand 
 
 ### Bucketdeck Pro
 
-Four features are part of Pro, a one-time purchase with a free trial. Everything in the table above is free and stays free.
+Four features are part of Pro, a one-time purchase with a free trial: [bucketdeck.com/pro](https://bucketdeck.com/pro). Everything in the table above is free and stays free.
 
 | Feature | What it does |
 | --- | --- |
