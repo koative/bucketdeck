@@ -57,6 +57,11 @@ const faq = [
     a: 'It doesn’t mount buckets. Compare with Local Folder updates S3 or your Mac once, when you ask. With Pro, Scheduled Backups send what’s new in a folder on your Mac to a bucket every hour, day or week while Bucketdeck is open. They only go one way.',
   },
   {
+    q: 'Coming from Cyberduck?',
+    a: 'Cyberduck connects to many kinds of servers, on the Mac and on Windows. Bucketdeck does only S3 and S3-compatible storage, and only on the Mac.',
+    link: { href: '/cyberduck-alternative/', text: 'See how it compares' },
+  },
+  {
     q: 'Can I look around without connecting anything?',
     a: 'Yes. Choose the sample files on the welcome screen. They live in your Mac’s memory, so you can upload, delete, restore and try every Pro feature without an S3 account.',
   },
@@ -94,8 +99,8 @@ const data = [
 ---
 
 <Layout
-  title="Bucketdeck: Free, Native S3 Browser for Mac"
-  description="A free, open-source S3 browser for Mac. Browse, preview, share and restore files in Amazon S3, Cloudflare R2, MinIO and other S3-compatible storage."
+  title="Bucketdeck: Free S3 Client and Browser for Mac"
+  description="A free, open-source S3 client and browser for Mac. Browse, preview, share and restore files in Amazon S3, Cloudflare R2, MinIO and other S3-compatible storage."
   data={data}
 >
   <Header />

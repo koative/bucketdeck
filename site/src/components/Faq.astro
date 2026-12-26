@@ -2,7 +2,7 @@
 import { supportEmail } from '../data/pro';
 interface Props {
   title: string;
-  items: { q: string; a: string }[];
+  items: { q: string; a: string; link?: { href: string; text: string } }[];
 }
 const { title, items } = Astro.props;
 ---
@@ -13,10 +13,10 @@ const { title, items } = Astro.props;
     {supportEmail && <p class="lede">Something else? Write to <a href={`mailto:${supportEmail}`}>{supportEmail}</a>.</p>}
   </div>
   <div class="faq">
-    {items.map(({ q, a }) => (
+    {items.map(({ q, a, link }) => (
       <details>
         <summary>{q}</summary>
-        <p>{a}</p>
+        <p>{a} {link && <a href={link.href}>{link.text}</a>}</p>
       </details>
     ))}
   </div>
