@@ -1,0 +1,88 @@
+---
+import { ArrowRight } from '@lucide/astro';
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import PageHead from '../components/PageHead.astro';
+import Faq from '../components/Faq.astro';
+import Footer from '../components/Footer.astro';
+import { alternatives, checked, type Alternative } from '../data/alternatives';
+import { dmg } from '../data/links';
+import { breadcrumbs, faqPage } from '../data/structured';
+
+export const getStaticPaths = () => alternatives.map((alternative) => ({ params: { alternative: alternative.slug }, props: { alternative } }));
+const { alternative } = Astro.props as { alternative: Alternative };
+const { slug, name, description, lede, rows, theirs, ours, faq, sources } = alternative;
+const others = alternatives.filter((other) => other !== alternative);
+---
+
+<Layout
+  title={`${name} Alternative for S3 on Mac | Bucketdeck`}
+  description={description}
+  data={[breadcrumbs([{ name: `${name} alternative`, path: `/${slug}/` }]), faqPage(faq)]}
+>
+  <Header />
+  <main id="main">
+    <PageHead title={`Bucketdeck or ${name}?`} thing="scales" height={250}>
+      <nav slot="crumbs" aria-label="Breadcrumb"><ol class="crumbs"><li><a href="/">Bucketdeck</a></li><li aria-current="page">{name} alternative</li></ol></nav>
+      <p class="lede">{lede}</p>
+      <div class="actions"><a class="button" href={dmg}>Download for macOS</a></div>
+    </PageHead>
+
+    <section class="section on-paper" aria-labelledby="compare-title">
+      <div class="section-head">
+        <h2 id="compare-title">Side by side.</h2>
+        <p class="lede">We make Bucketdeck, so check us: prices, versions and features of {name} come from its own site.</p>
+      </div>
+      <table class="compare words">
+        <thead>
+          <tr><th scope="col"><span class="sr-only">What is compared</span></th><th scope="col">Bucketdeck</th><th scope="col">{name}</th></tr>
+        </thead>
+        <tbody>
+          {rows.map(([what, us, them]) => <tr><th scope="row">{what}</th><td>{us}</td><td>{them}</td></tr>)}
+        </tbody>
+      </table>
+      <p class="fine">Read on {checked}: {sources.map(({ name: source, url }, index) => <>{index > 0 && ', '}<a href={url}>{source}</a></>)}.</p>
+    </section>
+
+    <section class="section on-pale" aria-labelledby="pick-title">
+      <div class="section-head"><h2 id="pick-title">Which one is yours?</h2></div>
+      <div class="picks doc">
+        <div><h3>Pick {name} if</h3><ul>{theirs.map((reason) => <li>{reason}</li>)}</ul></div>
+        <div><h3>Pick Bucketdeck if</h3><ul>{ours.map((reason) => <li>{reason}</li>)}</ul></div>
+      </div>
+    </section>
+
+    <section class="section on-paper" aria-labelledby="faq-title">
+      <Faq title="Before you switch." items={faq} />
+    </section>
+
+    <section class="section on-deep" aria-labelledby="others-title">
+      <div class="section-head"><h2 id="others-title">Looking at others too?</h2></div>
+      <ul class="tool-list">
+        <li><a href="/cyberduck-alternative/"><strong>Bucketdeck or Cyberduck</strong><span>Free and open source, for many kinds of servers</span><ArrowRight size={28} stroke-width={2.2} /></a></li>
+        {others.map((other) => <li><a href={`/${other.slug}/`}><strong>Bucketdeck or {other.name}</strong><span>{other.rows[0][2]}</span><ArrowRight size={28} stroke-width={2.2} /></a></li>)}
+      </ul>
+    </section>
+  </main>
+  <Footer />
+</Layout>
+
+<style>
+  .picks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 40px clamp(30px, 5vw, 80px);
+    max-width: none;
+    padding: 0;
+  }
+
+  .fine {
+    margin-top: 22px;
+  }
+
+  @media (max-width: 734px) {
+    .picks {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

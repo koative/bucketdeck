@@ -1,4 +1,5 @@
 ---
+import { alternatives } from '../data/alternatives';
 import { docs, repo } from '../data/links';
 import { providers } from '../data/providers';
 import { tools } from '../data/tools';
@@ -35,6 +36,11 @@ const { plain = false } = Astro.props;
           <h2>Works with</h2>
           {providers.map(({ slug, name }) => <a href={`/${slug}/`}>{name}</a>)}
           <a href={`${docs}/compatibility.md`}>Compatibility</a>
+        </nav>
+        <nav aria-label="Comparisons">
+          <h2>Compared with</h2>
+          <a href="/cyberduck-alternative/">Cyberduck</a>
+          {alternatives.map(({ slug, name }) => <a href={`/${slug}/`}>{name}</a>)}
         </nav>
       </>
     )}
