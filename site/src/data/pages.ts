@@ -1,3 +1,4 @@
+import { alternatives } from './alternatives';
 import { providers } from './providers';
 import { tools } from './tools';
 
@@ -28,6 +29,7 @@ export const pages: Page[] = [
   { path: '/tools/', name: 'Free S3 tools', card: 'Small tools for S3’s sharp edges.', art: ['calculator', 'signpost', 'tag'], text: 'All the tools in one list.' },
   ...tools.map(({ path, name, text, thing }): Page => ({ path, name, text, card: cards[path], art: [thing] })),
   ...providers.map(({ slug, name, description }): Page => ({ path: `/${slug}/`, name: `Bucketdeck for ${name}`, text: description, card: `${name}, on your Mac.`, art: ['plug'] })),
+  ...alternatives.map(({ slug, name, description }): Page => ({ path: `/${slug}/`, name: `Bucketdeck or ${name}`, text: description, card: `Bucketdeck or ${name}?`, art: ['scales'] })),
   { path: '/changelog/', name: 'Changelog', card: 'What’s new in Bucketdeck.', art: ['parcels'], text: 'What changed in each version.' },
   { path: '/support/', name: 'Support', card: 'Stuck? Start here.', art: ['telephone'], text: 'How to reach us, and what to check when a connection fails.' },
   { path: '/privacy/', name: 'Privacy', card: 'Your keys and files stay yours.', art: ['safe'], text: 'What the app and this site do, and don’t, with your data.' },
